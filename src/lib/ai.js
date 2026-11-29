@@ -104,6 +104,19 @@ export async function requestGoalEstimate({ context, signal }) {
 }
 
 /**
+ * The workout buddy's plan from Mimi. mode 'plan' (a new block; she may ask up
+ * to 3 questions first unless allowQuestions is false) or 'review' (adjust the
+ * current plan from the logged sessions). library: the exercises she may use
+ * (programme.js libraryFor). Returns { kind: 'ask' | 'plan', message,
+ * questions, plan }; the caller vets the plan (programme.js vetPlan).
+ */
+export async function requestWorkoutPlan({ mode = 'plan', context, library, answers = null, allowQuestions = true, signal }) {
+  const res = await post({ action: 'workout_plan', mode, context, library, answers, allow_questions: allowQuestions }, signal)
+  if (!res.ok) throw await errorFrom(res)
+  return res.json()
+}
+
+/**
  * Search USDA FoodData Central and Open Food Facts (through the Edge Function,
  * which holds the USDA key and isn't blocked by CORS). No AI credit is used.
  * Returns { results: [{ id, source, name, brand, per100, serving_g, serving_text }], errors }.

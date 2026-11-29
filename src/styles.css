@@ -1749,6 +1749,155 @@ button.mimi-tip { cursor: pointer; }
   .top-bar { background: var(--bg); }
 }
 
+/* ============================================================ workout buddy
+   The exercise figure (lib/pose.js draws it), the buddy and live-session
+   screens, and the exercise sheets. */
+
+/* Full screen over the app: the buddy and the live workout */
+.screen {
+  position: fixed; inset: 0; z-index: 35; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background: var(--bg); padding-bottom: calc(var(--sp-8) + env(safe-area-inset-bottom));
+  animation: screen-up var(--dur-slow) var(--spring) both;
+}
+@keyframes screen-up { from { opacity: 0; transform: translateY(28px); } }
+.screen-loading { display: grid; place-items: center; }
+.screen-bar {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: var(--sp-3);
+  padding: calc(env(safe-area-inset-top) + var(--sp-2)) var(--gutter) var(--sp-2);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
+  box-shadow: 0 0.5px 0 var(--sep);
+}
+.screen-title { flex: 1; min-width: 0; text-align: center; }
+.screen-title h2 { margin: 0; font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.screen-title .eyebrow { display: block; font-size: 12px; line-height: 15px; letter-spacing: 0.02em; }
+.screen-action { flex: none; min-width: 32px; display: flex; justify-content: flex-end; }
+.screen-body { max-width: 600px; margin: 0 auto; padding: var(--sp-4) var(--gutter) 0; }
+
+/* The stick figure: body in the accent colour, far limbs fainter, kit in grey */
+.fig { display: block; width: 100%; height: auto; color: var(--c, var(--brand)); }
+.fig path, .fig circle { stroke-linecap: round; stroke-linejoin: round; }
+.fig-ground { stroke: var(--sep); stroke-width: 1.2; fill: none; }
+.fig-props { stroke: var(--text-3); stroke-width: 1.7; fill: none; }
+.fig-pads { stroke: var(--text-3); stroke-width: 3.2; fill: var(--text-3); }
+.fig-far { stroke: color-mix(in srgb, currentColor 40%, transparent); stroke-width: 3.4; fill: none; }
+.fig-near { stroke: currentColor; stroke-width: 3.8; fill: none; }
+.fig-body { stroke: currentColor; stroke-width: 6; fill: currentColor; }
+.fig-head { fill: currentColor; }
+.fig-cable { stroke: var(--text-3); stroke-width: 0.9; fill: none; }
+.fig-solid { fill: var(--text); }
+.fig-card { --c: var(--brand); background: color-mix(in srgb, var(--c) 9%, var(--card)); border-radius: var(--r-lg); padding: var(--sp-2) var(--sp-3); }
+.sheet .fig-card { background: color-mix(in srgb, var(--c) 9%, var(--sheet-card)); }
+.fig-card .fig { max-height: 200px; }
+.fig-card.big .fig { max-height: 250px; }
+.fig-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.fig-pair .fig { max-height: 150px; }
+
+/* An exercise as a list row, with a small still figure */
+.ex-thumb {
+  flex: none; width: 52px; height: 44px; border-radius: var(--r-xs); overflow: hidden; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+}
+.ex-thumb .fig { width: 52px; height: 44px; }
+.list-row.ex-row { --inset: 82px; }
+.ex-row.off .label, .ex-row.off .ex-thumb { opacity: 0.5; }
+.ex-row:disabled { cursor: default; }
+
+/* Which muscles a move works: front and back */
+.muscle-map { --c: var(--brand); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: var(--sp-4); align-items: center; }
+.muscle-map svg { width: 100%; height: auto; max-height: 160px; }
+.mm-base { fill: var(--fill); }
+.mm-main { fill: var(--c); }
+.mm-also { fill: color-mix(in srgb, var(--c) 38%, var(--fill)); }
+.mm-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: var(--sp-1); }
+.mm-dot.main { background: var(--c); }
+.mm-dot.also { background: color-mix(in srgb, var(--c) 38%, var(--fill)); }
+
+/* Steps and mistakes */
+.howto { margin: 0; padding-left: 22px; font-size: 16px; line-height: 22px; }
+.howto li + li { margin-top: var(--sp-2); }
+.howto li::marker { color: var(--text-2); font-weight: 600; }
+
+/* The live session */
+.sess { display: flex; flex-direction: column; }
+.sess-progress { display: flex; gap: 3px; margin-bottom: var(--sp-4); }
+.sess-progress i { flex: 1; height: 5px; border-radius: 3px; background: var(--fill); transition: background-color var(--dur-fast) var(--ease); }
+.sess-progress i.done { background: var(--brand); }
+.sess-progress i.skip { background: var(--text-3); opacity: 0.5; }
+.sess-progress i.now { background: color-mix(in srgb, var(--brand) 45%, var(--fill)); animation: sess-pulse 1.6s var(--ease) infinite; }
+@keyframes sess-pulse { 50% { opacity: 0.45; } }
+.sess-eyebrow { display: block; text-align: center; }
+.sess-name { text-align: center; margin: var(--sp-1) 0 2px; font-size: 28px; line-height: 34px; }
+.sess-target { text-align: center; color: var(--text-2); font-weight: 600; margin-bottom: var(--sp-3); }
+.sess-cue { text-align: center; color: var(--text-2); font-size: 15px; line-height: 20px; margin: var(--sp-3) var(--sp-2); }
+.sess-time { font-family: var(--font-round); font-variant-numeric: tabular-nums; font-size: 48px; line-height: 52px; font-weight: 700; letter-spacing: -0.02em; }
+.sess-clock { display: flex; flex-direction: column; align-items: center; margin: var(--sp-1) 0 var(--sp-4); }
+.sess-ring { --p: 1; position: relative; width: min(210px, 60vw); aspect-ratio: 1; margin: var(--sp-2) auto var(--sp-4); }
+.sess-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.sess-ring circle { fill: none; stroke-width: 9; }
+.sess-ring .track { stroke: var(--fill); }
+.sess-ring .bar { stroke: var(--brand); stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--p)); transition: stroke-dashoffset 0.25s linear; }
+.sess-ring-label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.sess-rest-btns { justify-content: center; gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.sess-links { justify-content: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); margin-top: var(--sp-4); }
+.link.stop-link { align-self: center; display: inline-flex; align-items: center; gap: 5px; margin-top: var(--sp-6); color: var(--text-2); }
+.paused-card { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+button.card.up-next { display: flex; align-items: center; gap: var(--sp-3); }
+.set-editor { margin-bottom: var(--sp-4); }
+.set-fields { gap: var(--sp-4); }
+.set-field .field-label { margin-left: var(--sp-1); }
+.stepper-v { min-width: 72px; text-align: center; font-size: 17px; font-weight: 600; }
+.rpe-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-2); }
+.rpe {
+  min-height: 48px; border: 0; border-radius: var(--r-full); cursor: pointer;
+  background: var(--card); color: var(--text); box-shadow: var(--shadow-card); font-size: 18px; font-weight: 700;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-slow) var(--spring-snappy);
+}
+.rpe:active { transform: scale(0.94); transition-duration: var(--dur-press); }
+.rpe.on { background: var(--tint); color: var(--on-tint); box-shadow: none; }
+.finish-badge {
+  width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto var(--sp-3);
+  background: var(--brand); color: #fff; animation: pop-in 0.5s var(--spring-bouncy) both;
+}
+.finish-badge svg { width: 28px; height: 28px; }
+.burn-card { --c: var(--brand); }
+.burn-card .figure { margin: var(--sp-1) 0 var(--sp-2); }
+
+/* Unfinished workout: a pill above the tab bar */
+.resume-pill {
+  position: fixed; z-index: 31; left: 0; right: 0; bottom: calc(var(--nav-space) + var(--sp-3));
+  width: fit-content; max-width: calc(100% - 32px); margin-inline: auto;
+  display: flex; align-items: center; gap: var(--sp-2); padding: 10px var(--sp-4);
+  border: 0; border-radius: var(--r-full); cursor: pointer; font-size: 15px; font-weight: 500; color: var(--text);
+  background: color-mix(in srgb, var(--card-2) 92%, transparent);
+  -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
+  box-shadow: var(--shadow-pop);
+  animation: rise 0.5s var(--spring) both;
+}
+.resume-pill svg { flex: none; color: var(--brand); }
+.resume-pill strong { flex: none; color: var(--tint); }
+
+/* The buddy */
+.buddy-intro { display: flex; gap: var(--sp-3); align-items: flex-start; margin: 0 var(--sp-1) var(--sp-4); }
+.buddy-intro .tile-icon { --c: var(--brand); }
+button.card.buddy-next { --c: var(--brand); background: color-mix(in srgb, var(--brand) 12%, var(--card)); box-shadow: none; }
+.buddy-next .title3 { margin: 2px 0; }
+.buddy-go { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.repeat-card.buddy-card { --c: var(--brand); margin-top: 0; }
+.week-dots { display: inline-flex; gap: var(--sp-1); }
+.week-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--fill); }
+.week-dots i.on { background: var(--brand); }
+.plan-session { padding: var(--sp-3) var(--sp-4); }
+.plan-session-head { display: flex; align-items: center; gap: var(--sp-3); width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.plan-session-head svg { flex: none; color: var(--text-3); }
+.plan-session .inset-list { margin-left: calc(-1 * var(--sp-4)); margin-right: calc(-1 * var(--sp-4)); }
+.plan-session .inset-list .list-row { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+.session-key {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--brand); color: #fff; font-family: var(--font-round); font-weight: 700;
+}
+.q-card .chip { white-space: normal; text-align: left; }
+
 /* ============================================================ small phones */
 
 @media (max-width: 380px) {
@@ -1794,7 +1943,7 @@ button.mimi-tip { cursor: pointer; }
   }
   .chip.tinted, .badge, .list-row.add-row { color: oklch(from var(--c, var(--tint)) clamp(var(--ink-lo), l, var(--ink-hi)) c h); }
   .btn.secondary, .btn.plain, .link, .list-row.action, .list-row .value.action, .mode-tabs button.on, .tab-item.on,
-  .quick-hint, .eyebrow-link, .toast-action {
+  .quick-hint, .eyebrow-link, .toast-action, .resume-pill strong {
     color: oklch(from var(--tint) clamp(var(--ink-lo), l, var(--ink-hi)) c h);
   }
   .wins-chip, .week-balance.under strong, .week-balance.under svg, .recap-v.good, .mini-stat.good .v {
@@ -1817,6 +1966,8 @@ button.mimi-tip { cursor: pointer; }
   /* Fills that carry white text */
   .btn:not(.secondary, .gray, .plain, .destructive), .bubble.user { background: oklch(from var(--tint) min(l, var(--fill-l)) c h); }
   .repeat-go { background: oklch(from var(--c) min(l, var(--fill-l)) c h); }
+  .rpe.on { background: oklch(from var(--tint) min(l, var(--fill-l)) c h); }
+  .session-key, .finish-badge { background: oklch(from var(--brand) min(l, var(--fill-l)) c h); }
   .goal-row.over .goal-tick { background: oklch(from var(--over) min(l, var(--fill-l)) c h); }
   .award.fresh::before { background: oklch(from var(--red) min(l, var(--fill-l)) c h); }
 }

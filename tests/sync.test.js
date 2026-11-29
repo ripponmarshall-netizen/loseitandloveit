@@ -636,3 +636,145 @@ test('missed searches and AI corrections: logged, a repeat search kept once, syn
   assert.equal(events.filter((e) => e.type === 'error').length, 0)
   assert.equal((await engine.listFoodFeedback()).length, 3)
 })
+
+// ---------------------------------------------------------------- workout buddy (0010)
+
+const PLAN = {
+  starts_on: '2026-11-30',
+  weeks: 4,
+  days_per_week: 3,
+  title: 'Full body, 3 days',
+  source: 'rules',
+  sessions: [
+    { key: 'A', name: 'Session A', items: [{ ex: 'goblet_squat', sets: 3, reps: [8, 12], rest: 75 }, { ex: 'plank', sets: 2, secs: 30, rest: 45 }] },
+    { key: 'B', name: 'Session B', items: [{ ex: 'db_rdl', sets: 3, reps: [12, 8], rest: 75 }] },
+  ],
+}
+
+test('guided workouts keep their timed sets and session details, cleaned to the table constraints', async () => {
+  const eng = createEngine({ persist: () => {} })
+  const w = await eng.addWorkout({
+    log_date: '2026-11-29', kind: 'home', name: 'Session A', duration_min: 31, activity: 'weights', calories_burned: 180,
+    started_at: '2026-11-29T11:00:00.000Z', ended_at: '2026-11-29T11:31:00.000Z', active_min: 9.44, rpe: 14,
+    plan_id: 'not-a-uuid', session_key: 'ABCDEFGHIJ',
+    exercises: [
+      { ex: 'goblet_squat', name: 'Goblet squat', sets: 2, reps: '10–12', log: [{ reps: 12, kg: 12.345, sec: 41.26, rest: 75 }, { skip: true }] },
+      { ex: 'Bad Id!', name: 'Plank', sets: 1, reps: '30s', log: [{ reps: null, kg: -2, sec: 99999, rest: -5 }] },
+    ],
+  })
+  assert.equal(w.started_at, '2026-11-29T11:00:00.000Z')
+  assert.equal(w.active_min, 9.4)
+  assert.equal(w.rpe, 10)
+  assert.equal(w.plan_id, null)
+  assert.equal(w.session_key, 'ABCDEFGH')
+  assert.deepEqual(w.exercises[0].log, [{ reps: 12, kg: 12.35, sec: 41.3, rest: 75 }, { skip: true }])
+  assert.equal(w.exercises[1].ex, undefined)
+  assert.deepEqual(w.exercises[1].log, [{ reps: null, kg: null, sec: 3600, rest: 0 }])
+  // A repeat on another day is a copy of the work, not of that session's clock or plan.
+  const copy = await eng.repeatWorkout(w.id, '2026-11-30')
+  assert.equal(copy.started_at, null)
+  assert.equal(copy.session_key, null)
+  assert.equal(copy.exercises[0].log.length, 2)
+})
+
+test('Apple imports keep when they started', async () => {
+  const eng = createEngine({ persist: () => {} })
+  await eng.importWorkouts([{ id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1', log_date: '2026-11-02', started_at: '2026-11-02 07:05:12 -0500', kind: 'other', name: 'Walk', duration_min: 20 }])
+  const [row] = await eng.listWorkouts('2026-11-02', '2026-11-02')
+  assert.equal(row.started_at, '2026-11-02T12:05:12.000Z')
+})
+
+test('before 0010, guided workouts still sync without the new columns, which stay on the device', async () => {
+  const remote = fakeRemote()
+  const NEW = ['started_at', 'ended_at', 'active_min', 'rpe', 'plan_id', 'session_key']
+  remote.reject = (table, row) => {
+    const col = table === 'workouts' && NEW.find((c) => c in row)
+    return col ? new RemoteError(`Could not find the '${col}' column of 'workouts' in the schema cache`, { permanent: true, code: 'PGRST204', status: 400 }) : null
+  }
+  const { engine, sync } = setup({ remote })
+  const w = await engine.addWorkout({ log_date: '2026-11-29', kind: 'home', name: 'Session A', duration_min: 30, rpe: 7, active_min: 12, started_at: '2026-11-29T11:00:00Z' })
+  assert.equal(await sync.flush(), true)
+  assert.equal(remote.tables.workouts.length, 1)
+  for (const c of NEW) assert.equal(c in remote.tables.workouts[0], false)
+  await sync.pull({ full: true })
+  const [row] = await engine.listWorkouts('2026-11-29', '2026-11-29')
+  assert.equal(row.id, w.id)
+  assert.equal(row.rpe, 7)
+  assert.equal(row.active_min, 12)
+})
+
+test('training plans: one active at a time, cleaned, and synced to training_plans', async () => {
+  const { engine, sync, remote } = setup()
+  const a = await engine.savePlan(PLAN)
+  assert.equal(a.status, 'active')
+  assert.deepEqual(a.sessions[1].items[0].reps, [8, 12]) // put in order
+  assert.equal(a.sessions[0].items[1].reps, null) // timed
+  const b = await engine.savePlan({ ...PLAN, title: 'Next block', starts_on: '2026-12-28' })
+  assert.equal((await engine.activePlan()).id, b.id)
+  assert.equal((await engine.listPlans()).find((x) => x.id === a.id).status, 'ended')
+  const reviewed = await engine.updatePlan(b.id, { review: 'Added a set to squats.', reviewed_at: '2026-12-31T10:00:00Z' })
+  assert.equal(reviewed.review, 'Added a set to squats.')
+  assert.equal(await sync.flush(), true)
+  assert.equal(remote.tables.training_plans.length, 2)
+  assert.equal(remote.tables.training_plans.find((x) => x.id === b.id).user_id, USER)
+  await engine.endPlan(b.id)
+  assert.equal(await engine.activePlan(), null)
+  await assert.rejects(engine.savePlan({ ...PLAN, starts_on: 'soon' }), /start date/)
+  await assert.rejects(engine.savePlan({ ...PLAN, sessions: [{ key: 'A', items: [{ ex: 'Not valid!' }] }] }), /at least one session/)
+})
+
+test('before 0010, plans stay on the device and the sync names the migration', async () => {
+  const remote = fakeRemote()
+  remote.reject = (table) => (table === 'training_plans' ? new RemoteError('relation "public.training_plans" does not exist', { permanent: true, code: '42P01' }) : null)
+  const origFetch = remote.fetch
+  remote.fetch = async (table, opts) => {
+    if (table === 'training_plans') throw new RemoteError('relation "public.training_plans" does not exist', { permanent: true, code: '42P01' })
+    return origFetch(table, opts)
+  }
+  const { engine, sync, events } = setup({ remote })
+  await engine.savePlan(PLAN)
+  await sync.flush()
+  assert.ok(events.some((e) => e.type === 'error' && /0010_workout_buddy/.test(e.message)))
+  // A pull doesn't fail because the table is missing.
+  assert.equal(await sync.pull({ full: true }), true)
+})
+
+test('the buddy setup answers are cleaned, and kept on the device before 0010', async () => {
+  const remote = fakeRemote()
+  remote.tables.profiles = [{ id: USER, display_name: 'R', units: 'imperial' }]
+  remote.reject = (table, row) => ('training_prefs' in row ? new RemoteError("Could not find the 'training_prefs' column of 'profiles' in the schema cache", { permanent: true, code: 'PGRST204', status: 400 }) : null)
+  const { engine, sync } = setup({ remote })
+  await sync.pull({ full: true })
+  const p = await engine.saveProfile({
+    training_prefs: { kit: ['dumbbells', 'laser', 'dumbbells'], days: 9, minutes: 5, goal: 'win', level: 'some', quiet: 1, limits: ['knees', 'elbows'], db_max_kg: 22.3, screen: { at: '2026-11-29T10:00:00Z', flags: ['bp', 'nope'] } },
+  })
+  assert.deepEqual(p.training_prefs, {
+    v: 1, kit: ['dumbbells'], days: 6, minutes: 10, goal: 'lose_fat', level: 'some', quiet: true, limits: ['knees'], db_max_kg: 22.5, notes: null,
+    screen: { at: '2026-11-29T10:00:00.000Z', flags: ['bp'] },
+  })
+  await sync.flush()
+  await sync.pull({ full: true })
+  assert.deepEqual((await engine.getProfile()).training_prefs.kit, ['dumbbells'])
+  assert.equal(remote.tables.profiles[0].training_prefs, undefined)
+  assert.equal((await engine.saveProfile({ training_prefs: null })).training_prefs, null)
+})
+
+test('the engine’s kit keys match the exercise library', async () => {
+  const { KIT } = await import('../src/data/exercises.js')
+  const { TRAINING_KIT } = await import('../src/lib/engine.js')
+  assert.deepEqual([...TRAINING_KIT].sort(), Object.keys(KIT).sort())
+})
+
+test('backups bring plans back once, with only one active', async () => {
+  const a = createEngine({ persist: () => {} })
+  await a.savePlan(PLAN)
+  const backup = await a.exportAll()
+  const b = createEngine({ persist: () => {} })
+  await b.savePlan({ ...PLAN, title: 'Mine' })
+  await b.importAll(backup)
+  await b.importAll(backup)
+  const plans = await b.listPlans()
+  assert.equal(plans.length, 2)
+  assert.equal(plans.filter((x) => x.status === 'active').length, 1)
+  assert.equal((await b.activePlan()).title, 'Mine')
+})

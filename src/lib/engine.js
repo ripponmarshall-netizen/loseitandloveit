@@ -21,6 +21,8 @@ export const PROFILE_FIELDS = [
   'avatar',
   // 0005: health conditions (PCOS etc.)
   'conditions',
+  // 0010: the workout buddy's setup answers (see cleanTrainingPrefs)
+  'training_prefs',
 ]
 
 // Local table -> Supabase table and the columns that are synced.
@@ -43,10 +45,20 @@ export const TABLES = {
   weights: { remote: 'weights', cols: ['id', 'log_date', 'weighed_at', 'weight_kg', 'note'], requires: 'supabase/migrations/0007_multiple_checkins.sql' },
   workouts: {
     remote: 'workouts',
-    // source: 0006 (Apple Fitness imports)
-    cols: ['id', 'log_date', 'kind', 'name', 'duration_min', 'speed_kmh', 'incline_pct', 'distance_km', 'mode', 'activity', 'intensity', 'exercises', 'calories_burned', 'calories_source', 'notes', 'source', 'created_at'],
+    // source: 0006 (Apple Fitness imports); started_at to session_key: 0010 (guided sessions)
+    cols: [
+      'id', 'log_date', 'kind', 'name', 'duration_min', 'speed_kmh', 'incline_pct', 'distance_km', 'mode', 'activity', 'intensity', 'exercises',
+      'calories_burned', 'calories_source', 'notes', 'source', 'created_at', 'started_at', 'ended_at', 'active_min', 'rpe', 'plan_id', 'session_key',
+    ],
     dated: true,
     migration: 'supabase/migrations/0002_workouts.sql',
+  },
+  // The workout buddy's training blocks (one active at a time).
+  plans: {
+    remote: 'training_plans',
+    cols: ['id', 'starts_on', 'weeks', 'days_per_week', 'title', 'summary', 'source', 'status', 'sessions', 'review', 'reviewed_at', 'created_at'],
+    recent: 12,
+    migration: 'supabase/migrations/0010_workout_buddy.sql',
   },
   doses: {
     remote: 'medication_doses',
@@ -88,7 +100,7 @@ export const TABLES = {
 }
 export const TABLE_NAMES = Object.keys(TABLES)
 
-export const emptyDb = () => ({ profile: null, entries: [], foods: [], weights: [], workouts: [], doses: [], daily_logs: [], mood_logs: [], coach_messages: [], insights: [], food_feedback: [] })
+export const emptyDb = () => ({ profile: null, entries: [], foods: [], weights: [], workouts: [], doses: [], daily_logs: [], mood_logs: [], coach_messages: [], insights: [], food_feedback: [], plans: [] })
 
 // ---------- cleaning: the same rules the database enforces ----------
 
@@ -114,6 +126,30 @@ const clamp15 = (v) => (v == null || v === '' ? null : Math.max(1, Math.min(5, M
 // falls back to if the database hasn't had 0006 yet.
 const KIND_SET = new Set(['treadmill', 'home', 'other'])
 const CAL_SOURCE_SET = new Set(['estimate', 'manual', 'device'])
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const exerciseId = (v) => (/^[a-z0-9_]{2,40}$/.test(String(v ?? '')) ? String(v) : null)
+const round1 = (v) => Math.round(v * 10) / 10
+
+// One exercise of a home workout. Guided sessions add the library id and
+// each set's reps, weight (kg), seconds of work and rest after it.
+function cleanExercise(x) {
+  const out = { name: String(x.name).slice(0, 80), sets: num(x.sets), reps: String(x.reps ?? '').slice(0, 20) }
+  const id = exerciseId(x.ex)
+  if (id) out.ex = id
+  if (Array.isArray(x.log)) {
+    out.log = x.log.slice(0, 20).map((l) =>
+      l?.skip
+        ? { skip: true }
+        : {
+            reps: num(l?.reps) == null ? null : between(Math.round(num(l.reps)), 0, 200),
+            kg: num(l?.kg) > 0 ? Math.min(500, Math.round(num(l.kg) * 100) / 100) : null,
+            sec: between(round1(num(l?.sec) || 0), 0, 3600),
+            rest: between(round1(num(l?.rest) || 0), 0, 3600),
+          },
+    )
+  }
+  return out
+}
 
 function cleanWorkout(w) {
   const kind = KIND_SET.has(w.kind) ? w.kind : 'home'
@@ -135,11 +171,95 @@ function cleanWorkout(w) {
       : (w.exercises || [])
           .filter((x) => x && String(x.name || '').trim())
           .slice(0, 30)
-          .map((x) => ({ name: String(x.name).slice(0, 80), sets: num(x.sets), reps: String(x.reps ?? '').slice(0, 20) })),
+          .map(cleanExercise),
     calories_burned: Math.max(0, Math.min(5000, Math.round(Number(w.calories_burned) || 0))),
     calories_source: CAL_SOURCE_SET.has(w.calories_source) ? w.calories_source : 'estimate',
     notes: w.notes ? String(w.notes).slice(0, 1000) : null,
     source: w.source === 'apple' ? 'apple' : null,
+    // 0010: guided sessions (also when an Apple import started)
+    started_at: w.started_at ? appleTime(w.started_at) : null,
+    ended_at: w.ended_at ? appleTime(w.ended_at) : null,
+    active_min: num(w.active_min) == null ? null : between(round1(num(w.active_min)), 0, 600),
+    rpe: num(w.rpe) > 0 ? between(Math.round(num(w.rpe)), 1, 10) : null,
+    plan_id: UUID.test(String(w.plan_id ?? '')) ? String(w.plan_id) : null,
+    session_key: w.session_key ? String(w.session_key).slice(0, 8) : null,
+  }
+}
+
+// ---------- the workout buddy ----------
+// Keys must match src/data/exercises.js (KIT) and the setup screen (Buddy.jsx).
+export const TRAINING_KIT = ['dumbbells', 'chair', 'rope', 'high_pulley', 'low_pulley', 'chest_press', 'pec_deck', 'leg_ext', 'leg_curl', 'leg_press']
+export const TRAINING_LIMITS = ['knees', 'back', 'shoulders', 'wrists', 'floor']
+export const TRAINING_GOALS = ['lose_fat', 'strength', 'fitness', 'move_more']
+export const TRAINING_LEVELS = ['new', 'some', 'regular']
+// The health check's questions (Buddy.jsx); any "yes" means a gentle plan and seeing a doctor first.
+export const SCREEN_FLAGS = ['heart', 'chest_pain', 'dizzy', 'bp', 'pregnant', 'joint', 'surgery']
+
+const onlyFrom = (v, allowed) => [...new Set((Array.isArray(v) ? v : []).filter((x) => allowed.includes(x)))]
+
+/** The buddy's setup answers, cleaned (null clears them). */
+export function cleanTrainingPrefs(p) {
+  if (!p || typeof p !== 'object') return null
+  const at = isoTime(p.screen?.at)
+  return {
+    v: 1,
+    kit: onlyFrom(p.kit, TRAINING_KIT),
+    days: between(Math.round(num(p.days) ?? 3), 1, 6),
+    minutes: between(Math.round(num(p.minutes) ?? 30), 10, 90),
+    goal: TRAINING_GOALS.includes(p.goal) ? p.goal : 'lose_fat',
+    level: TRAINING_LEVELS.includes(p.level) ? p.level : 'new',
+    quiet: !!p.quiet,
+    limits: onlyFrom(p.limits, TRAINING_LIMITS),
+    db_max_kg: num(p.db_max_kg) > 0 ? Math.min(100, Math.round(num(p.db_max_kg) * 2) / 2) : null,
+    notes: p.notes && String(p.notes).trim() ? String(p.notes).trim().slice(0, 300) : null,
+    screen: at ? { at, flags: onlyFrom(p.screen.flags, SCREEN_FLAGS) } : null,
+  }
+}
+
+const PHASES = new Set(['warmup', 'main', 'cooldown'])
+const SESSION_KEYS = 'ABCDEF'
+
+function cleanPlanItem(it) {
+  const ex = exerciseId(it?.ex)
+  if (!ex) return null
+  const secs = num(it.secs) > 0 ? between(Math.round(num(it.secs)), 5, 600) : null
+  const r = Array.isArray(it.reps) ? it.reps.map((v) => between(Math.round(num(v) || 0), 1, 100)) : null
+  const reps = secs ? null : r?.length === 2 ? [Math.min(r[0], r[1]), Math.max(r[0], r[1])] : [8, 12]
+  const out = {
+    ex,
+    phase: PHASES.has(it.phase) ? it.phase : 'main',
+    sets: between(Math.round(num(it.sets) || 1), 1, 8),
+    reps,
+    secs,
+    rest: between(Math.round(num(it.rest) ?? 60), 0, 300),
+  }
+  if (it.note && String(it.note).trim()) out.note = String(it.note).trim().slice(0, 160)
+  return out
+}
+
+function cleanPlan(p) {
+  if (!isDate(p.starts_on)) throw new Error('Pick a start date for the plan.')
+  const sessions = (Array.isArray(p.sessions) ? p.sessions : [])
+    .slice(0, SESSION_KEYS.length)
+    .map((x, i) => ({
+      key: SESSION_KEYS.includes(x?.key) && x.key.length === 1 ? x.key : SESSION_KEYS[i],
+      name: String(x?.name || `Session ${SESSION_KEYS[i]}`).slice(0, 60),
+      focus: x?.focus ? String(x.focus).slice(0, 120) : null,
+      items: (Array.isArray(x?.items) ? x.items : []).map(cleanPlanItem).filter(Boolean).slice(0, 16),
+    }))
+    .filter((x) => x.items.length)
+  if (!sessions.length) throw new Error('A plan needs at least one session with exercises in it.')
+  return {
+    starts_on: p.starts_on,
+    weeks: between(Math.round(num(p.weeks) ?? 4), 1, 8),
+    days_per_week: between(Math.round(num(p.days_per_week) ?? 3), 1, 6),
+    title: String(p.title || 'Training plan').trim().slice(0, 120) || 'Training plan',
+    summary: p.summary ? String(p.summary).slice(0, 800) : null,
+    source: p.source === 'ai' ? 'ai' : 'rules',
+    status: p.status === 'ended' ? 'ended' : 'active',
+    sessions,
+    review: p.review ? String(p.review).slice(0, 800) : null,
+    reviewed_at: isoTime(p.reviewed_at),
   }
 }
 
@@ -220,6 +340,7 @@ export function pickProfile(p) {
   const out = {}
   for (const k of PROFILE_FIELDS) if (k in p) out[k] = p[k] === '' ? null : p[k]
   if ('conditions' in out) out.conditions = cleanConditions(out.conditions, out.sex ?? p.sex)
+  if ('training_prefs' in out) out.training_prefs = cleanTrainingPrefs(out.training_prefs)
   return out
 }
 
@@ -529,7 +650,11 @@ export function createEngine({ initial, persist, onWrite = () => {}, profileId =
     async repeatWorkout(id, log_date) {
       const src = find('workouts', id, 'Workout')
       const row = {
-        ...cleanWorkout({ ...src, log_date, source: null, calories_source: src.calories_source === 'device' ? 'manual' : src.calories_source }),
+        ...cleanWorkout({
+          ...src, log_date, source: null, calories_source: src.calories_source === 'device' ? 'manual' : src.calories_source,
+          // A copy on another day isn't that session: no clock times or plan link.
+          started_at: null, ended_at: null, plan_id: null, session_key: null,
+        }),
         id: newId(),
         created_at: now(),
       }
@@ -555,6 +680,41 @@ export function createEngine({ initial, persist, onWrite = () => {}, profileId =
       }
       if (added) save()
       return { added, skipped: (list?.length || 0) - added }
+    },
+
+    // The workout buddy's training plans: the newest active one is the plan.
+    async listPlans() {
+      return [...db.plans].sort((a, b) => byCreated(b, a)).map(copy)
+    },
+    async activePlan() {
+      return copy([...db.plans].filter((x) => x.status === 'active').sort(byCreated).pop() || null)
+    },
+    /** A new plan becomes the active one; any other active plan ends. */
+    async savePlan(p) {
+      const row = { ...cleanPlan({ ...p, status: 'active' }), id: newId(), created_at: now() }
+      for (const old of db.plans) {
+        if (old.status !== 'active') continue
+        old.status = 'ended'
+        wrote('plans', 'upsert', old.id)
+      }
+      db.plans = [...db.plans, row].sort(byCreated).slice(-TABLES.plans.recent)
+      wrote('plans', 'upsert', row.id)
+      save()
+      return copy(row)
+    },
+    async updatePlan(id, patch) {
+      const row = find('plans', id, 'Plan')
+      Object.assign(row, cleanPlan({ ...row, ...patch }))
+      wrote('plans', 'upsert', id)
+      save()
+      return copy(row)
+    },
+    async endPlan(id) {
+      const row = find('plans', id, 'Plan')
+      row.status = 'ended'
+      wrote('plans', 'upsert', id)
+      save()
+      return copy(row)
     },
 
     // GLP-1 doses
@@ -798,6 +958,22 @@ export function createEngine({ initial, persist, onWrite = () => {}, profileId =
         moodDays.add(row.log_date)
       }
       for (const d of moodDays) syncDailyMood(d)
+      // Training plans: added once (same start, title and time), and only one stays active.
+      const planKey = (x) => `${x.starts_on}|${x.title}|${ms(x.created_at)}`
+      const havePlans = new Set(db.plans.map(planKey))
+      for (const raw of data.plans || []) {
+        let row
+        try {
+          row = { ...cleanPlan(raw || {}), id: newId(), created_at: keep(raw.created_at) }
+        } catch {
+          continue // a bad row in an old backup shouldn't stop the rest
+        }
+        if (havePlans.has(planKey(row))) continue
+        if (row.status === 'active' && db.plans.some((x) => x.status === 'active')) row.status = 'ended'
+        db.plans.push(row)
+        havePlans.add(planKey(row))
+        wrote('plans', 'upsert', row.id)
+      }
       save()
     },
 

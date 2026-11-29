@@ -578,8 +578,12 @@ export function activityKcal({ weightKg, minutes, met, intensity = 'moderate' })
   return Math.max(0, Math.round(((m - 1) * weightKg * minutes) / 60))
 }
 
-/** w.met (from the workout type) is used for kind 'other'. */
-export function estimateWorkoutKcal(w, weightKg) {
+/**
+ * w.met (from the workout type) is used for kind 'other'. A guided session
+ * (timed sets) is worked out from its sets when metOf is given.
+ */
+export function estimateWorkoutKcal(w, weightKg, metOf = null) {
+  if (metOf && isGuided(w)) return sessionKcal({ weightKg, sets: guidedSets(w, metOf), rpe: w.rpe }).kcal
   if (w.kind === 'treadmill') return treadmillKcal({ weightKg, minutes: w.duration_min, speedKmh: w.speed_kmh, inclinePct: w.incline_pct, mode: w.mode })
   if (w.kind === 'other') return activityKcal({ weightKg, minutes: w.duration_min, met: w.met ?? 4, intensity: w.intensity })
   return homeWorkoutKcal({ weightKg, minutes: w.duration_min, activity: w.activity, intensity: w.intensity })
@@ -590,12 +594,117 @@ export function exerciseAllowance(burned, eatbackPct = 0) {
   return Math.round((Number(burned) || 0) * (Number(eatbackPct) || 0) / 100)
 }
 
+// ---------- Guided sessions (the workout buddy) ----------
+//
+// The session screen times every set, so the burn comes from real work and
+// rest instead of the minutes someone types in: each set at its exercise's
+// MET (scaled by how hard it felt), the rest after it at REST_MET while
+// breathing and heart rate come down, and anything past REST_CAP_S at
+// IDLE_MET (just waiting). Net of resting, like every other figure here.
+// A MET estimate is roughly a quarter out either way for one person, so the
+// app shows a range (BURN_SPREAD) and lets a watch's own figure replace it.
+
+export const REST_MET = 1.8
+export const IDLE_MET = 1.3
+export const REST_CAP_S = 180
+export const BURN_SPREAD = 0.25
+
+/** How hard it felt (1–10) scales the work: 0.8 for easy, 1.2 for flat out. */
+export function rpeFactor(rpe) {
+  const r = Number(rpe)
+  if (!r) return 1
+  return Math.min(1.2, Math.max(0.8, 1 + (r - 6.5) * 0.08))
+}
+
+/** low and high ends of an estimate's realistic range. */
+export function burnRange(kcal, spread = BURN_SPREAD) {
+  const k = Math.max(0, Number(kcal) || 0)
+  return { low: Math.round(k * (1 - spread)), high: Math.round(k * (1 + spread)) }
+}
+
+/**
+ * Net kcal for a timed session.
+ * sets: [{ met, sec, rest }]: seconds of work, and of rest after the set.
+ * Returns { kcal, low, high, activeMin, restMin }.
+ */
+export function sessionKcal({ weightKg, sets = [], rpe = null }) {
+  const kg = Number(weightKg) || 0
+  const f = rpeFactor(rpe)
+  let work = 0
+  let rest = 0
+  let kcal = 0
+  for (const s of sets) {
+    const sec = Math.max(0, Number(s.sec) || 0)
+    const r = Math.max(0, Number(s.rest) || 0)
+    const met = Number(s.met) > 1 ? Number(s.met) : 4
+    work += sec
+    rest += r
+    kcal += ((met - 1) * f * kg * sec) / 3600
+    kcal += ((REST_MET - 1) * kg * Math.min(r, REST_CAP_S) + (IDLE_MET - 1) * kg * Math.max(0, r - REST_CAP_S)) / 3600
+  }
+  const k = Math.round(kcal)
+  return { kcal: k, ...burnRange(k), activeMin: Math.round(work / 6) / 10, restMin: Math.round(rest / 6) / 10 }
+}
+
+/** A workout logged from the session screen: its exercises carry timed sets. */
+export function isGuided(w) {
+  return Array.isArray(w?.exercises) && w.exercises.some((x) => Array.isArray(x?.log) && x.log.length > 0)
+}
+
+/** A guided workout's sets for sessionKcal. metOf(exerciseId) gives each exercise's MET. */
+export function guidedSets(w, metOf = () => 4) {
+  const out = []
+  for (const x of w?.exercises || []) {
+    for (const s of x.log || []) if (!s.skip) out.push({ met: metOf(x.ex), sec: s.sec, rest: s.rest })
+  }
+  return out
+}
+
+/** The workouts table's light/moderate/hard from a 1–10 rating. */
+export function rpeIntensity(rpe) {
+  const r = Number(rpe)
+  if (!r) return 'moderate'
+  return r <= 4 ? 'light' : r <= 7 ? 'moderate' : 'hard'
+}
+
+// Loads are stored in kg and shown in the user's units. Dumbbells go up in
+// small steps, a home gym's stack in plates.
+
+/** One step up or down in the user's units, in kg. load: 'db' | 'stack'. */
+export function loadStep(load, units, kg = 0) {
+  const imperial = units === 'imperial'
+  if (load === 'stack') return imperial ? lbToKg(10) : 5
+  if (imperial) return lbToKg(kgToLb(kg) < 25 ? 2.5 : 5)
+  return kg < 10 ? 1 : 2
+}
+
+/** Snap a weight to what the user's dumbbells or stack actually offer (in kg). */
+export function roundLoad(kg, load, units) {
+  const v = Number(kg)
+  if (!(v > 0)) return 0
+  const imperial = units === 'imperial'
+  const unit = imperial ? kgToLb(v) : v
+  const grid = load === 'stack' ? (imperial ? 5 : 2.5) : imperial ? 2.5 : 0.5
+  const snapped = Math.max(grid, Math.round(unit / grid) * grid)
+  return imperial ? lbToKg(snapped) : snapped
+}
+
+/** '12 kg' or '25 lb' (whole numbers where they are whole). */
+export function formatLoad(kg, units) {
+  const v = Number(kg)
+  if (!(v > 0)) return ''
+  const n = units === 'imperial' ? kgToLb(v) : v
+  const r = Math.round(n * 2) / 2
+  return `${Number.isInteger(r) ? r : r.toFixed(1)} ${units === 'imperial' ? 'lb' : 'kg'}`
+}
+
 const STRENGTH = new Set(['bodyweight', 'weights', 'hiit'])
 
 export function workoutSummary(workouts) {
-  const s = { sessions: 0, minutes: 0, kcal: 0, strength: 0, treadmill: 0, treadmillKm: 0 }
+  const s = { sessions: 0, minutes: 0, kcal: 0, strength: 0, treadmill: 0, treadmillKm: 0, guided: 0 }
   for (const w of workouts) {
     s.sessions += 1
+    if (isGuided(w)) s.guided += 1
     s.minutes += Number(w.duration_min) || 0
     s.kcal += Number(w.calories_burned) || 0
     if (w.kind === 'treadmill') {

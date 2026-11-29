@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { exactProfile } from './lib/profileForm.js'
 import { AppCtx } from './appContext.js'
 import { supabase } from './lib/supabase.js'
@@ -19,6 +19,15 @@ import { AppleImportSheet } from './components/AppleImport.jsx'
 import { MoodSheet, WaterSheet, WeightSheet } from './components/Checkin.jsx'
 import { DoseSheet, MedicationSheet } from './components/Glp1.jsx'
 import { MimiPeek, MimiProvider } from './components/MimiCheckin.jsx'
+import { ResumeWorkout } from './components/ResumeWorkout.jsx'
+
+// The workout buddy loads when first opened (its own chunk; the service
+// worker still stores it for offline use).
+const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })))
+const BuddyScreen = named(() => import('./components/Buddy.jsx'), 'BuddyScreen')
+const SessionScreen = named(() => import('./components/Session.jsx'), 'SessionScreen')
+const ExerciseSheet = named(() => import('./components/ExerciseSheet.jsx'), 'ExerciseSheet')
+const ExerciseLibrarySheet = named(() => import('./components/ExerciseSheet.jsx'), 'ExerciseLibrarySheet')
 import { Icon, PenguinFace, PenguinLoader } from './components/ui.jsx'
 import TabBar from './components/TabBar.jsx'
 import { applyTheme, readPrefs, writePrefs } from './lib/prefs.js'
@@ -81,6 +90,14 @@ const SHEETS = {
   dose: DoseSheet,
   medication: MedicationSheet,
   meal: MealBreakdownSheet,
+  exercise: ExerciseSheet,
+  exerciseLibrary: ExerciseLibrarySheet,
+}
+
+// Full screens over the app (the workout buddy and the live session).
+const SCREENS = {
+  buddy: BuddyScreen,
+  session: SessionScreen,
 }
 
 export default function App() {
@@ -99,6 +116,7 @@ export default function App() {
   const [navDir, setNavDir] = useState(null) // 'fwd' | 'back': which way the last tab change went
   const [selectedDate, setSelectedDate] = useState(null)
   const [sheet, setSheet] = useState(null) // { type, props }
+  const [screen, setScreen] = useState(null) // { type, props }: the buddy or a live workout
   const [coachAsk, setCoachAsk] = useState(null) // { text, id } handed to the Coach tab
   const [dataVersion, setDataVersion] = useState(0)
   const [toastMsg, setToastMsg] = useState(null)
@@ -332,12 +350,19 @@ export default function App() {
     setVisited(new Set(['today']))
     setSelectedDate(null)
     setSheet(null)
+    setScreen(null)
     setCoachAsk(null)
     setProgressFocus(null)
   }, [localMode])
 
   const openSheet = useCallback((type, props = {}) => setSheet({ type, props, id: Date.now() }), [])
   const closeSheet = useCallback(() => setSheet(null), [])
+  // A screen replaces any open sheet (the sheet that opened it, usually).
+  const openScreen = useCallback((type, props = {}) => {
+    setSheet(null)
+    setScreen({ type, props, id: Date.now() })
+  }, [])
+  const closeScreen = useCallback(() => setScreen(null), [])
   const askCoach = useCallback(
     (text) => {
       setCoachAsk({ text: String(text || '').trim(), id: Date.now() })
@@ -388,6 +413,7 @@ export default function App() {
       bumpData,
       openAdd,
       openSheet,
+      openScreen,
       askCoach,
       coachAsk,
       clearCoachAsk,
@@ -400,7 +426,7 @@ export default function App() {
       sync,
       clock,
     }),
-    [store, session, profile, saveProfile, weights, series, currentWeight, targets, today, date, setDate, reloadWeights, toast, dataVersion, bumpData, openAdd, openSheet, askCoach, coachAsk, clearCoachAsk, signOut, goTab, openProgress, progressFocus, prefs, setPrefs, sync, clock],
+    [store, session, profile, saveProfile, weights, series, currentWeight, targets, today, date, setDate, reloadWeights, toast, dataVersion, bumpData, openAdd, openSheet, openScreen, askCoach, coachAsk, clearCoachAsk, signOut, goTab, openProgress, progressFocus, prefs, setPrefs, sync, clock],
   )
 
   let body
@@ -448,9 +474,22 @@ export default function App() {
         {TAB_ORDER.map(show)}
         {tab !== 'coach' && <MimiPeek />}
         <TabBar tab={tab} setTab={goTab} onLog={() => openSheet('log', { date })} shrink={tab !== 'coach'} />
+        {!screen && <ResumeWorkout />}
+        {screen && SCREENS[screen.type] && (() => {
+          const V = SCREENS[screen.type]
+          return (
+            <Suspense key={screen.id} fallback={<div className="screen screen-loading"><PenguinLoader label="Getting your workout ready…" /></div>}>
+              <V {...screen.props} onClose={closeScreen} />
+            </Suspense>
+          )
+        })()}
         {sheet && SHEETS[sheet.type] && (() => {
           const S = SHEETS[sheet.type]
-          return <S key={sheet.id} date={date} {...sheet.props} onClose={closeSheet} />
+          return (
+            <Suspense key={sheet.id} fallback={null}>
+              <S date={date} {...sheet.props} onClose={closeSheet} />
+            </Suspense>
+          )
         })()}
       </MimiProvider>
     )

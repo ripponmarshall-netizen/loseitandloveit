@@ -72,6 +72,15 @@ const PATHS = {
   snow: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 6.5l2.5-2M9.5 19.5L12 17.5l2.5 2',
   music: 'M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
   racquet: 'M14.5 3a6 6 0 1 0 .01 0M10.3 13.7L4 20M11.5 6l6 6M9 8.5l6 6',
+  // Workout buddy
+  play: 'M8 5.5v13l10.5-6.5z',
+  pause: 'M8.5 5.5v13M15.5 5.5v13',
+  skip: 'M6 6l8 6-8 6zM17.5 6v12',
+  swap: 'M5 8.5h13l-3.5-3.5M19 15.5H6l3.5 3.5',
+  volume: 'M4.5 9.5h3l4.5-4v13l-4.5-4h-3zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11',
+  mute: 'M4.5 9.5h3l4.5-4v13l-4.5-4h-3zM15.5 9.5l5 5M20.5 9.5l-5 5',
+  timer: 'M12 6.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 10v3.5l2.5 1.5M9.5 3h5',
+  list: 'M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.5M4.5 12h.5M4.5 17.5h.5',
 }
 
 // The area inside an icon, for two-tone (`duo`) and selected (`solid`) icons.
@@ -103,6 +112,8 @@ const AREAS = {
   house: 'M6 9.5V19h12V9.5L12 4.5z',
   cloud: true,
   leaf: 'M5 19c0-8 5-13 14-14-1 9-6 14-14 14z',
+  play: true,
+  timer: 'M12 6.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z',
 }
 
 /**
@@ -471,6 +482,39 @@ export function Sheet({ ref, title, onClose, children, action, tall = false }) {
         </div>
         {children}
       </div>
+    </div>,
+    document.body,
+  )
+}
+
+/**
+ * A full screen over the app (the buddy and the live workout): no swipe to
+ * close, so a stray swipe mid-set can't lose anything. Sheets open above it.
+ */
+export function Screen({ title, eyebrow, onClose, closeIcon = 'close', closeLabel = 'Close', action, children, className = '', scrollKey }) {
+  const id = useRef(Symbol('screen')).current
+  const el = useRef(null)
+  useEffect(() => {
+    lockPage(id)
+    return () => unlockPage(id)
+  }, [id])
+  // A new step (scrollKey changes) starts at the top, not where the last one was scrolled to.
+  useEffect(() => {
+    el.current?.scrollTo?.(0, 0)
+  }, [scrollKey])
+  return createPortal(
+    <div ref={el} className={`screen ${className}`} role="dialog" aria-modal="true" aria-label={title}>
+      <header className="screen-bar">
+        <button type="button" className="icon-btn filled" aria-label={closeLabel} onClick={onClose}>
+          <Icon name={closeIcon} strokeWidth={2.6} />
+        </button>
+        <div className="screen-title">
+          {eyebrow && <span className="eyebrow ellipsis">{eyebrow}</span>}
+          <h2 className="ellipsis">{title}</h2>
+        </div>
+        <div className="screen-action">{action}</div>
+      </header>
+      <div className="screen-body">{children}</div>
     </div>,
     document.body,
   )

@@ -13,7 +13,7 @@
 //
 // Pure: the remote (Supabase) is injected, so tests use a fake one.
 
-import { TABLES, TABLE_NAMES, pickProfile } from './engine.js'
+import { PROFILE_FIELDS, TABLES, TABLE_NAMES, pickProfile } from './engine.js'
 import { addDays, toISODate } from './dates.js'
 
 export const WINDOW_DAYS = 120 // routine syncs re-check this many days of dated rows
@@ -293,7 +293,12 @@ export function createSync({ engine, remote, userId, emit = () => {}, now = () =
 
         const before = snapshot()
         if (!db.outbox.some((op) => op.table === 'profile') && !touched.has(key('profile', 'profile'))) {
-          db.profile = profiles[0] || null
+          const server = profiles[0] || null
+          // A field the server has no column for yet (its migration hasn't
+          // been run) keeps the value on the device instead of being wiped.
+          const local = db.profile
+          const keep = server && local ? Object.fromEntries(PROFILE_FIELDS.filter((k) => k in local && !(k in server)).map((k) => [k, local[k]])) : {}
+          db.profile = server ? { ...keep, ...server } : null
         }
         TABLE_NAMES.forEach((table, i) => {
           if (!tables[i]) return
