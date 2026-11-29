@@ -221,7 +221,7 @@ test('exercise allowance and weekly summary', () => {
     { kind: 'home', activity: 'weights', duration_min: 25, calories_burned: 150 },
     { kind: 'home', activity: 'mobility', duration_min: 10, calories_burned: 20 },
   ])
-  assert.deepEqual(s, { sessions: 3, minutes: 65, kcal: 295, strength: 1, treadmill: 1, treadmillKm: 2.5 })
+  assert.deepEqual(s, { sessions: 3, minutes: 65, kcal: 295, strength: 1, treadmill: 1, treadmillKm: 2.5, guided: 0 })
   assert.ok(Math.abs(kmhToMph(mphToKmh(3)) - 3) < 1e-9)
 })
 
@@ -666,4 +666,104 @@ test('readingStats uses actual readings, not the trend', () => {
   ]
   assert.deepEqual(readingStats(w, '2026-01-02', '2026-01-09'), { avg: 97, min: 96, max: 98, count: 3 })
   assert.equal(readingStats(w, '2026-02-01', '2026-02-28'), null)
+})
+
+// ---------- Guided sessions ----------
+
+import {
+  sessionKcal,
+  rpeFactor,
+  burnRange,
+  isGuided,
+  guidedSets,
+  rpeIntensity,
+  loadStep,
+  roundLoad,
+  formatLoad,
+  estimateWorkoutKcal as estimateKcal,
+  workoutSummary as summary,
+  REST_MET,
+  IDLE_MET,
+  REST_CAP_S,
+} from '../src/lib/calc.js'
+
+test('sessionKcal counts work at the exercise MET and rest at REST_MET', () => {
+  // 95 kg, 10 sets of 45 s at MET 7 with 80 s rest: 6 x 95 x 0.125 h + 0.8 x 95 x 0.222 h = 71.25 + 16.9
+  const sets = Array.from({ length: 10 }, () => ({ met: 7, sec: 45, rest: 80 }))
+  const r = sessionKcal({ weightKg: 95, sets })
+  assert.equal(r.kcal, 88)
+  assert.equal(r.activeMin, 7.5)
+  assert.equal(r.restMin, 13.3)
+  assert.deepEqual([r.low, r.high], [66, 110])
+})
+
+test('sessionKcal: long waits count as standing still, not recovery', () => {
+  const kg = 80
+  const capped = sessionKcal({ weightKg: kg, sets: [{ met: 5, sec: 0, rest: REST_CAP_S + 600 }] })
+  const expected = ((REST_MET - 1) * kg * REST_CAP_S + (IDLE_MET - 1) * kg * 600) / 3600
+  assert.equal(capped.kcal, Math.round(expected))
+})
+
+test('sessionKcal: how hard it felt scales the work, not the rest', () => {
+  const sets = [{ met: 6, sec: 600, rest: 0 }]
+  const easy = sessionKcal({ weightKg: 100, sets, rpe: 3 }).kcal
+  const mid = sessionKcal({ weightKg: 100, sets }).kcal
+  const hard = sessionKcal({ weightKg: 100, sets, rpe: 10 }).kcal
+  assert.ok(easy < mid && mid < hard)
+  assert.equal(mid, 83) // 5 x 100 x 1/6 h
+  assert.equal(rpeFactor(null), 1)
+  assert.equal(rpeFactor(1), 0.8)
+  assert.equal(rpeFactor(10), 1.2)
+  assert.equal(rpeFactor(6.5), 1)
+})
+
+test('sessionKcal: nothing sensible in, zero out', () => {
+  assert.equal(sessionKcal({ weightKg: 0, sets: [{ met: 6, sec: 600 }] }).kcal, 0)
+  assert.equal(sessionKcal({ weightKg: 90, sets: [] }).kcal, 0)
+  assert.equal(sessionKcal({ weightKg: 90, sets: [{ met: 6, sec: -5, rest: -5 }] }).kcal, 0)
+})
+
+test('burnRange is a quarter either way', () => {
+  assert.deepEqual(burnRange(200), { low: 150, high: 250 })
+  assert.deepEqual(burnRange(-3), { low: 0, high: 0 })
+})
+
+test('isGuided and guidedSets read timed sets, skipping skipped ones', () => {
+  const w = {
+    exercises: [
+      { ex: 'goblet_squat', name: 'Goblet squat', sets: 2, reps: '10', log: [{ reps: 10, sec: 40, rest: 60 }, { skip: true, sec: 0, rest: 0 }] },
+      { ex: 'plank', name: 'Plank', sets: 1, reps: '30s', log: [{ sec: 30, rest: 0 }] },
+    ],
+  }
+  assert.equal(isGuided(w), true)
+  assert.equal(isGuided({ exercises: [{ name: 'Squats', sets: 3, reps: '12' }] }), false)
+  assert.equal(isGuided(null), false)
+  const mets = { goblet_squat: 7, plank: 4 }
+  assert.deepEqual(guidedSets(w, (id) => mets[id]), [{ met: 7, sec: 40, rest: 60 }, { met: 4, sec: 30, rest: 0 }])
+  // estimateWorkoutKcal uses the sets when it knows the METs, and the old way when it doesn't.
+  const kcal = estimateKcal({ ...w, kind: 'home', activity: 'weights', duration_min: 30 }, 90, (id) => mets[id])
+  assert.equal(kcal, sessionKcal({ weightKg: 90, sets: guidedSets(w, (id) => mets[id]) }).kcal)
+  assert.notEqual(estimateKcal({ ...w, kind: 'home', activity: 'weights', duration_min: 30 }, 90), kcal)
+  assert.equal(summary([w, { exercises: [] }]).guided, 1)
+})
+
+test('rpeIntensity maps a 1–10 rating onto light, moderate and hard', () => {
+  assert.equal(rpeIntensity(3), 'light')
+  assert.equal(rpeIntensity(6), 'moderate')
+  assert.equal(rpeIntensity(9), 'hard')
+  assert.equal(rpeIntensity(null), 'moderate')
+})
+
+test('loads: steps, snapping and display follow the units', () => {
+  assert.equal(loadStep('db', 'metric', 6), 1)
+  assert.equal(loadStep('db', 'metric', 12), 2)
+  assert.equal(loadStep('stack', 'metric'), 5)
+  assert.ok(Math.abs(loadStep('db', 'imperial', 5) - 2.5 / 2.2046226218) < 1e-9)
+  assert.ok(Math.abs(loadStep('stack', 'imperial') - 10 / 2.2046226218) < 1e-9)
+  assert.equal(roundLoad(11.3, 'db', 'metric'), 11.5)
+  assert.equal(roundLoad(12, 'stack', 'metric'), 12.5)
+  assert.equal(formatLoad(roundLoad(11, 'db', 'imperial'), 'imperial'), '25 lb')
+  assert.equal(formatLoad(12, 'metric'), '12 kg')
+  assert.equal(formatLoad(0, 'metric'), '')
+  assert.equal(roundLoad(0, 'db', 'metric'), 0)
 })

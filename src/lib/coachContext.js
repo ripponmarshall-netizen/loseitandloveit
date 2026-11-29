@@ -3,6 +3,7 @@ import { CONDITIONS, ageFromBirthYear, adaptiveTdee, cleanConditions, dailyTotal
 import { FREQUENCY_LABEL, MOOD_BY_V, SYMPTOM_BY_ID, SITE_BY_ID } from '../data/glp1.js'
 import { planDoseStatus, doseStatusLabel, doseStep, formatDose, glp1Plan, summariseDailyLogs, waterTargetMl } from './glp1.js'
 import { computeFindings, recentHealth } from './findings.js'
+import { blockWeek, guidedPerWeek, weekProgress } from './block.js'
 
 // The compact snapshot of the user's data sent with each coach message.
 // Keep it small: it is re-sent every turn and billed as input tokens.
@@ -19,10 +20,13 @@ export async function buildCoachContext({ store, profile, series, weights, targe
   // Workouts are optional: if the table isn't there yet, coach without them.
   const workouts = await store.listWorkouts(addDays(today, -13), today).catch(() => [])
   // GLP-1 and check-ins are optional too (migration 0003).
-  const [doses, longLogs, moods] = await Promise.all([
+  const [doses, longLogs, moods, trainingPlan, month] = await Promise.all([
     store.listRecentDoses(12).catch(() => []),
     store.listDailyLogs(addDays(today, -89), today).catch(() => []),
     store.listMoods ? store.listMoods(addDays(today, -13), today).catch(() => []) : [],
+    // The workout buddy (0010): the active plan and a month of sessions.
+    store.activePlan ? store.activePlan().catch(() => null) : null,
+    store.listWorkouts(addDays(today, -27), today).catch(() => []),
   ])
   const logs = longLogs.filter((l) => l.log_date >= addDays(today, -13))
   const last = series[series.length - 1]
@@ -92,6 +96,7 @@ export async function buildCoachContext({ store, profile, series, weights, targe
       items_logged: daily[d]?.count ?? 0,
     })),
     workouts_last_7_days: workoutSummary(workouts.filter((w) => w.log_date > addDays(today, -7))),
+    workout_buddy: trainingContext(profile, trainingPlan, month, today),
     workouts_last_14_days: workouts.map((w) => ({
       date: w.log_date,
       type: w.kind === 'treadmill' ? `treadmill ${w.mode || ''}`.trim() : w.activity,
@@ -101,6 +106,7 @@ export async function buildCoachContext({ store, profile, series, weights, targe
       incline_pct: w.incline_pct != null ? Number(w.incline_pct) : undefined,
       intensity: w.intensity || undefined,
       exercises: w.exercises?.length ? w.exercises.map((x) => `${x.name}${x.sets ? ` ${x.sets}x${x.reps}` : ''}`).join('; ') : undefined,
+      effort_1to10: w.rpe ?? undefined,
       net_kcal: w.calories_burned,
     })),
     glp1: plan ? glp1Context({ plan, doses, series, today }) : 'not taking a GLP-1 medicine',
@@ -136,6 +142,26 @@ export async function buildCoachContext({ store, profile, series, weights, targe
     today_log: entries
       .filter((e) => e.log_date === today)
       .map((e) => ({ meal: e.meal, food: e.name, servings: Number(e.servings), kcal: entryTotals(e).calories, protein_g: entryTotals(e).protein })),
+  }
+}
+
+// The buddy's setup and plan, so Mimi's chat knows what they're training for.
+function trainingContext(profile, plan, workouts, today) {
+  const p = profile.training_prefs
+  if (!p && !plan) return 'not set up'
+  const progress = plan ? weekProgress(plan, workouts, today) : null
+  return {
+    kit: p?.kit?.length ? p.kit.join(', ') : 'bodyweight only',
+    days_a_week: p?.days,
+    minutes: p?.minutes,
+    goal: p?.goal,
+    no_jumping: p?.quiet || undefined,
+    limits: p?.limits?.length ? p.limits.join(', ') : undefined,
+    health_check: p?.screen?.flags?.length ? 'some yes answers: gentle plan, see a doctor first' : p?.screen ? 'all clear' : undefined,
+    plan: plan
+      ? { title: plan.title, week: `${Math.min(blockWeek(plan, today), plan.weeks)} of ${plan.weeks}`, sessions_this_week: `${progress.done} of ${progress.target}`, sessions: plan.sessions.map((s) => s.name).join(', ') }
+      : 'no plan yet',
+    guided_sessions_per_week_last_4: guidedPerWeek(workouts, today, 4).join(', '),
   }
 }
 

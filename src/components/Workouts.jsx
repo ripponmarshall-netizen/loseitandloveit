@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../appContext.js'
-import { HOME_ACTIVITIES, activityKcal, estimateWorkoutKcal, exerciseAllowance, kmhToMph, mphToKmh, workoutSummary } from '../lib/calc.js'
+import { HOME_ACTIVITIES, activityKcal, burnRange, estimateWorkoutKcal, exerciseAllowance, formatLoad, isGuided, kmhToMph, mphToKmh, workoutSummary } from '../lib/calc.js'
 import { addDays, formatDayLabel, formatShortDate } from '../lib/dates.js'
 import { useDay } from '../lib/useDay.js'
 import { HOME_PRESETS, TREADMILL_PRESETS } from '../data/workouts.js'
@@ -16,7 +16,14 @@ const INTENSITY = [
 
 const distanceText = (km, units) => (km ? (units === 'imperial' ? `${r1(kmhToMph(Number(km)))} mi` : `${r1(Number(km))} km`) : null)
 
+// Fields a guided session carries that the edit form doesn't show: kept as they are.
+const GUIDED_FIELDS = ['started_at', 'ended_at', 'active_min', 'rpe', 'plan_id', 'session_key']
+
 export function workoutDetail(w, units) {
+  if (isGuided(w)) {
+    const sets = w.exercises.reduce((a, x) => a + (x.log || []).filter((l) => !l.skip).length, 0)
+    return [`${Math.round(w.duration_min)} min`, `${sets} sets`, w.rpe ? `effort ${w.rpe}/10` : null].filter(Boolean).join(' · ')
+  }
   if (w.kind === 'other') return [`${Math.round(w.duration_min)} min`, distanceText(w.distance_km, units)].filter(Boolean).join(' · ')
   if (w.kind === 'treadmill') {
     const speed = w.speed_kmh ? (units === 'imperial' ? `${r1(kmhToMph(w.speed_kmh))} mph` : `${r1(w.speed_kmh)} km/h`) : null
@@ -30,7 +37,8 @@ export function workoutDetail(w, units) {
 }
 
 const workoutLook = (w) =>
-  w.kind === 'treadmill' ? { icon: 'run', color: 'var(--red)' }
+  isGuided(w) ? { icon: 'dumbbell', color: 'var(--brand)' }
+    : w.kind === 'treadmill' ? { icon: 'run', color: 'var(--red)' }
     : w.kind === 'other' ? { icon: 'bolt', color: 'var(--green)' }
       : { icon: w.source === 'apple' ? 'flame' : 'house', color: 'var(--orange)' }
 
@@ -88,7 +96,7 @@ function ExerciseCard({ workouts, error, onAdd, onEdit, allowance, isToday }) {
  * 30 days. Opened from the Dashboard, so the Dashboard itself stays small.
  */
 export function WorkoutsSheet({ date, onClose }) {
-  const { store, units, profile, today, openSheet, dataVersion, bumpData, toast } = useApp()
+  const { store, units, profile, today, openSheet, openScreen, dataVersion, bumpData, toast } = useApp()
   const day = useDay(date)
   const [repeating, setRepeating] = useState(false)
   const [recent, setRecent] = useState(null)
@@ -142,6 +150,15 @@ export function WorkoutsSheet({ date, onClose }) {
 
   return (
     <Sheet title={`Workouts${isToday ? '' : ` · ${formatDayLabel(date, today)}`}`} onClose={onClose}>
+      <button type="button" className="repeat-card buddy-card mb-4" onClick={() => openScreen('buddy')}>
+        <span className="repeat-icon" aria-hidden="true"><Icon name="dumbbell" strokeWidth={2.4} /></span>
+        <span className="grow">
+          <span className="eyebrow">Workout buddy</span>
+          <span className="repeat-title ellipsis">{profile.training_prefs ? 'Your plan and next session' : 'Get a plan made for you'}</span>
+          <span className="repeat-sub ellipsis">Moving demos, a timer for every set, burn from what you did</span>
+        </span>
+        <span className="repeat-go">Open</span>
+      </button>
       <ExerciseCard workouts={workouts} error={day?.workoutError} allowance={allowance} isToday={isToday} onAdd={() => openSheet('workout', { date })} onEdit={edit} />
 
       {last && (
@@ -196,6 +213,31 @@ export function WorkoutsSheet({ date, onClose }) {
         <p className="list-footer">Nothing else in the last 30 days yet.</p>
       )}
     </Sheet>
+  )
+}
+
+/** A guided session's sets, as logged (edit the name, notes or calories; the sets stay as done). */
+function GuidedSets({ workout, units }) {
+  return (
+    <>
+      <div className="grid2 mb-4">
+        <div className="mini-stat"><span className="l">Total</span><span className="v num">{Math.round(workout.duration_min)} min</span></div>
+        <div className="mini-stat"><span className="l">Working</span><span className="v num">{workout.active_min != null ? `${Math.round(workout.active_min)} min` : '—'}</span></div>
+      </div>
+      <div className="list mb-4">
+        {workout.exercises.map((x, i) => {
+          const sets = (x.log || []).filter((l) => !l.skip).map((l) => (l.reps != null ? `${l.reps}${l.kg ? ` @ ${formatLoad(l.kg, units)}` : ''}` : `${Math.round(l.sec)} s`))
+          return (
+            <div key={i} className="list-row">
+              <span className="label">
+                <span className="ellipsis d-block">{x.name}</span>
+                <span className="sub">{sets.join(' · ') || 'Skipped'}</span>
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </>
   )
 }
 
@@ -303,6 +345,17 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
 
   const speedKmh = f.speed ? (imperial ? mphToKmh(Number(f.speed)) : Number(f.speed)) : 0
   const minutes = Number(f.duration_min) || 0
+  const guided = !!workout && isGuided(workout)
+  // The exercise list (for each move's MET) loads with the workout buddy; fetch it only when needed.
+  const [mets, setMets] = useState(null)
+  useEffect(() => {
+    if (!guided) return
+    let off = false
+    import('../data/exercises.js').then((m) => !off && setMets(m.EXERCISE_BY_ID))
+    return () => {
+      off = true
+    }
+  }, [guided])
 
   const record = useMemo(() => {
     const base = {
@@ -310,9 +363,11 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
       log_date: date,
       duration_min: minutes,
       notes: f.notes.trim() || null,
+      ...(workout ? Object.fromEntries(GUIDED_FIELDS.map((k) => [k, workout[k] ?? null])) : {}),
     }
-    const w =
-      f.kind === 'other'
+    const w = guided
+      ? { ...base, name: f.name.trim() || workout.name, activity: workout.activity, intensity: workout.intensity, exercises: workout.exercises }
+      : f.kind === 'other'
         ? {
             ...base,
             name: f.name.trim() || f.choice || workout?.name || f.type?.label || 'Workout',
@@ -337,7 +392,8 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
             intensity: f.intensity,
             exercises: f.exercises,
           }
-    const estimate = estimateWorkoutKcal(w, weightKg)
+    // A guided session's own estimate until its exercises' METs have loaded.
+    const estimate = guided && !mets ? Number(workout.calories_burned) || 0 : estimateWorkoutKcal(w, weightKg, mets ? (id) => mets[id]?.met ?? 4 : null)
     const manual = f.manualKcal !== '' && !Number.isNaN(Number(f.manualKcal))
     // Apple's own figure stays marked as from the watch until it's changed.
     const fromDevice = workout?.calories_source === 'device' && manual && Math.round(Number(f.manualKcal)) === Number(workout.calories_burned)
@@ -348,7 +404,7 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
       calories_source: fromDevice ? 'device' : manual ? 'manual' : 'estimate',
       estimate,
     }
-  }, [f, date, minutes, speedKmh, weightKg, workout])
+  }, [f, date, minutes, speedKmh, weightKg, workout, guided, mets])
 
   function onSpeed(e) {
     const v = e.target.value
@@ -454,7 +510,7 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
         />
       ) : (
         <>
-      {f.kind !== 'other' && <div className="chips mb-3">
+      {f.kind !== 'other' && !guided && <div className="chips mb-3">
         {(f.kind === 'treadmill' ? TREADMILL_PRESETS : HOME_PRESETS).map((p) => (
           <button key={p.name} type="button" className="chip tinted" style={{ '--c': f.kind === 'treadmill' ? 'var(--red)' : 'var(--orange)' }} onClick={() => (f.kind === 'treadmill' ? applyTreadmillPreset(p) : applyHomePreset(p))}>
             {p.name}
@@ -482,7 +538,9 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
         <input className="input" value={f.name} onChange={set('name')} placeholder={f.kind === 'treadmill' ? 'Treadmill walk' : f.kind === 'other' ? f.choice || f.type?.label || 'Workout' : 'Home workout'} />
       </label>
 
-      {f.kind === 'other' ? (
+      {guided ? (
+        <GuidedSets workout={workout} units={units} />
+      ) : f.kind === 'other' ? (
         <>
           <div className="grid2">
             <label className="field">
@@ -588,7 +646,7 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
           {needsSpeed ? (
             <span className="small muted">Enter a speed</span>
           ) : (
-            <strong className="figure-sm num">{estimate} kcal</strong>
+            <strong className="figure-sm num">{guided ? `${estimate} kcal (${burnRange(estimate).low}–${burnRange(estimate).high})` : `${estimate} kcal`}</strong>
           )}
         </div>
         <label className="field">
@@ -598,7 +656,9 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
         <p className="tiny muted mt-2">
           {record.calories_source === 'device'
             ? 'Using Apple’s active energy for this workout: calories above resting, as the app counts them.'
-            : f.kind === 'treadmill'
+            : guided
+              ? 'Net calories above resting, from each timed set and rest, how hard it felt and your weight. Real burn varies about a quarter either way.'
+              : f.kind === 'treadmill'
               ? 'Net calories above resting, from the ACSM treadmill equations and your weight. Treadmill screens usually show gross calories and read higher.'
               : 'Net calories above resting, from published MET values for this activity, your effort and your weight.'}
         </p>

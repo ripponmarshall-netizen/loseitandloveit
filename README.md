@@ -18,6 +18,7 @@ The app was called Lose It & Love It until v0.10.0. The repo, the Supabase proje
 | Targets | Mifflin-St Jeor BMR × activity, minus the deficit for your chosen pace. Safety floor (1200/1500 kcal) and a cap of 1% body weight per week. Protein, carbs and fat targets. Manual overrides. |
 | Weight | Weigh-ins, a smoothed trend line (gap-aware EMA), weekly rate, goal ETA |
 | Exercise | **Treadmill** (minutes, speed, incline, walk/run) and **at-home workouts** (bodyweight, dumbbells, HIIT, skipping, mobility) with exercise lists and presets. Net burn from the ACSM treadmill equations or MET values. Optional "eat back" of 0/25/50/100% to the food target. Weekly summary on Progress. |
+| Workout buddy | Workouts → **Workout buddy**. A short health check (the usual pre-exercise questions; any "yes" keeps plans gentle and suggests seeing a doctor), your kit (bodyweight, dumbbells, a sturdy chair or step, a skipping rope, and the stations of a home multi-gym), days, minutes, goal, experience, no-jumping and body limits. Then a **4-week plan**, from Mimi or from the app's own rules: warm-up, balanced main moves and stretches, trimmed to your minutes. **52 exercises**, each with a moving stick-figure demo (`src/lib/pose.js`), the muscles it works, steps, common mistakes, easier and harder versions and swaps. The **session screen** times every set and rest (rest countdown with 3-2-1 beeps, timed holds that finish themselves, switch-sides cue), keeps the screen awake, lets you correct reps and weight during the rest, swap, skip, add a set or pause, and survives the phone locking or the app closing (resume from the pill above the tab bar). At the end: how hard was it (1–10), then the **burn as a range** worked out from the timed work, the rests, your effort and your weight, and what to aim for next time. Each exercise moves up by double progression (top of the range on every set means a step up in weight, or more reps at your heaviest dumbbells); week 3 adds a set to the main moves. Mimi only picks exercises from the app's list (enforced by the request's schema), every plan is checked again against your kit and limits before it's saved, and a weekly check-in lets her adjust the plan from what you logged. Ready-made quick sessions too. |
 | Adaptive maintenance | Works out your *real* TDEE from logged intake vs trend change (needs about 2–3 weeks of data). One tap to re-base your target on it. |
 | Log anything | The centre **+** opens a Log sheet: type "2 glasses water", "30 min walk", "212 lb", "feeling good", "Mounjaro 5 mg" or a food and it goes to the right place. Tiles for meal, drink, water, exercise, mood, weight and GLP-1, with the top two suggested by time of day and what's due. |
 | GLP-1 | Ozempic, Wegovy, Rybelsus, Mounjaro, Zepbound, Saxenda, Victoza, Trulicity, Byetta, Bydureon or any other. Log doses with the usual dose ladder, date/time and an **injection-site body map** that suggests the next site to rotate to. Next-dose status on the Dashboard (counting from your plan's start date until the first dose is logged), dose history and weight change since starting on Progress. |
@@ -49,6 +50,7 @@ Supabase Dashboard → **SQL Editor** → New query → paste each file in order
 7. [`supabase/migrations/0007_multiple_checkins.sql`](supabase/migrations/0007_multiple_checkins.sql): several weigh-ins and mood check-ins a day.
 8. [`supabase/migrations/0008_midnight_day_start.sql`](supabase/migrations/0008_midnight_day_start.sql): days start at midnight by default. Run it once only.
 9. [`supabase/migrations/0009_sleep_steps_food_feedback.sql`](supabase/migrations/0009_sleep_steps_food_feedback.sql): sleep and steps on each day, and the `food_feedback` table. Until it's run, both stay on the phone only (nothing is lost, and no errors show).
+10. [`supabase/migrations/0010_workout_buddy.sql`](supabase/migrations/0010_workout_buddy.sql): the workout buddy: guided-session columns on `workouts` (start and end time, minutes working, effort, plan), the buddy's setup answers on the profile, and the `training_plans` table. Until it's run, guided workouts still sync (their extra details stay on the phone), the setup answers stay on the phone, and saving a plan shows a message naming this file.
 
 ### 2. Auth (2 min)
 Dashboard → **Authentication → URL Configuration**:
@@ -58,7 +60,7 @@ Dashboard → **Authentication → URL Configuration**:
 Create your account in the app. Then, under **Authentication → Sign In / Providers**, turn off **Allow new users to sign up** so strangers can't make accounts.
 
 ### 3. AI Edge Function (5 min)
-**Updating:** whenever `supabase/functions/ai/index.ts` changes, open the `ai` function → **Code** → paste the new file → **Deploy**. (v0.2.0 changed it: food databases and the lookup tool. v0.9.0 changed it: how Mimi uses the app's patterns, sleep and steps. v0.10.0 changed it: the app's new name in Mimi's prompts; optional, nothing else changes.)
+**Updating:** whenever `supabase/functions/ai/index.ts` changes, open the `ai` function → **Code** → paste the new file → **Deploy**. (v0.2.0 changed it: food databases and the lookup tool. v0.9.0 changed it: how Mimi uses the app's patterns, sleep and steps. v0.10.0 changed it: the app's new name in Mimi's prompts; optional, nothing else changes. v0.12.0 changed it: the `workout_plan` action for the workout buddy; until you redeploy, "Plan it with Mimi" fails and the app's own plan still works.)
 
 Dashboard → **Edge Functions** → Deploy a new function → **Via Editor** → name it `ai` → paste [`supabase/functions/ai/index.ts`](supabase/functions/ai/index.ts) → Deploy.
 Then, in the function's **Details**, turn **JWT verification OFF** (the toggle name varies a little between dashboard versions). The function checks the user itself, and this avoids issues with the newer JWT signing keys.
@@ -72,6 +74,7 @@ Dashboard → **Edge Functions → Secrets**, add:
 | `COACH_MODEL` *(optional)* | default `claude-haiku-5-5` |
 | `ESTIMATE_MODEL` *(optional)* | default `claude-haiku-5-5` |
 | `CHECKIN_MODEL` *(optional)* | default `claude-haiku-5-5` (Mimi's check-ins, always at `low` effort) |
+| `WORKOUT_MODEL` / `WORKOUT_EFFORT` *(optional)* | default `claude-haiku-5-5` at `medium` (the workout buddy's plans and weekly check-ins) |
 | `AI_DAILY_LIMIT` *(optional)* | default `60` requests/user/day |
 | `USDA_API_KEY` *(recommended)* | free from [fdc.nal.usda.gov/api-key-signup](https://fdc.nal.usda.gov/api-key-signup). Without it USDA search uses the shared `DEMO_KEY`, which allows only about 10 searches an hour. |
 
@@ -98,6 +101,7 @@ The app shows the function's error message. Check Supabase → Edge Functions �
 
 - Both AI features use **Claude Haiku 5.5**: $0.10 in / $0.50 out per million tokens for prompts up to 100K tokens (every request here is far below that). A coach reply is roughly 3–6k input and 0.5–2k output tokens, about **US$0.001 per message**. A photo estimate is a fraction of a cent. Check current pricing before budgeting on it.
 - **Mimi's check-ins** send about 0.5–1k input tokens and get a short reply at `low` effort: roughly US$0.0002–0.0005 each, so 6 a day is about US$0.05–0.09 a month (roughly JMD 7–15; check pricing and the exchange rate yourself). Each counts as one request toward `AI_DAILY_LIMIT`. Redeploy the `ai` function after pulling this change, or check-ins fail quietly.
+- **Workout plans** send the exercise list the person can do (about 1–2k tokens), their setup and recent sessions, and get a whole plan back: roughly 4–8k tokens in total, about US$0.002 per plan or weekly check-in. Calories are never asked of the model: the app works them out from the timed sets.
 - The coach and estimates run at `medium` effort. If coaching feels shallow, try `COACH_EFFORT=high` first, then a bigger model (`claude-sonnet-5-5` or `claude-opus-5-5`, set via `COACH_MODEL`).
 - Haiku 5.5 has no server-side refusal fallback. If a safety classifier declines, the app shows "try asking another way". Fallback (`fallbacks: "default"`) switches on automatically if you move to an Opus or Sonnet model.
 - The system prompt and conversation history use prompt caching. **Settings → AI usage today** shows the tokens you've used.
@@ -135,6 +139,13 @@ src/
   lib/image.js          profile photo crop and resize
   lib/foodSearch.js     food ranking, database result → loggable food, AI reference list
   lib/glp1.js           dose schedule, site rotation, water goal, daily nudges (pure, tested)
+  lib/pose.js           the exercise stick figure: angles to joints, planted hands and feet, SVG paths (pure, tested)
+  lib/session.js        the live workout: timestamp-based sets, rests, pause, skip, swap, the saved row (pure, tested)
+  lib/programme.js      what's safe for you, the 4-week block, progression, vetting Mimi's plans (pure, tested)
+  lib/block.js          which week of the block, which session is next (pure, tested)
+  lib/sessionDraft.js   the workout in progress, saved on the phone after every tap
+  lib/workoutDevice.js  keep the screen awake, beeps, vibration
+  data/exercises.js     the exercise library: kit, cues, mistakes, swaps, METs and each animation's key frames
   lib/quicklog.js       "log anything" parser and Log sheet suggestions (pure, tested)
   lib/useDay.js         one shared fetch per day for Today and the Log sheet
   data/glp1.js          GLP-1 medicine catalogue, injection sites, mood and symptom scales
@@ -142,11 +153,12 @@ src/
   lib/prefs.js          per-device settings: appearance, food database toggles, check-in interval
   assets/penguins.js    the penguin SVGs (splash, loaders, thinking)
   data/foods.js         built-in Jamaican foods (estimates, edit freely)
-  components/           Today, LogSheet, AddFood, MealBreakdown, MimiCheckin, Glp1, Checkin, Progress, Coach, Settings, ProfileForm, Onboarding, Charts, ui
+  components/           Today, LogSheet, AddFood, MealBreakdown, MimiCheckin, Glp1, Checkin, Progress, Coach, Settings, ProfileForm, Onboarding, Charts, ui,
+                        Workouts, Buddy (the workout buddy), Session (the live workout), ExerciseSheet (how-to, library, swaps), ExerciseFigure
 supabase/
   migrations/0001_init.sql   tables + RLS + AI usage functions
   functions/ai/index.ts      Claude API proxy (coach + estimate + check-in + food search), allowlist, daily cap
-tests/calc.test.js, sync, food, glp1, quicklog, checkins
+tests/calc.test.js, sync, food, glp1, quicklog, checkins, exercises (library and rig), session, programme
 ```
 
 ## Known limits / next steps
@@ -156,5 +168,6 @@ tests/calc.test.js, sync, food, glp1, quicklog, checkins
 3. **Reminders when the app is closed.** Mimi's check-ins only run while the app is open. Real phone notifications need Web Push (iOS 16.4+, home-screen app only), a push-subscription table and a Supabase cron job that builds the snapshot server-side. A scheduled weekly summary would use the same plumbing.
 4. **Steps.** Exercise and water are logged; steps aren't yet (no HealthKit access from a web app).
 5. **Tests.** Add Playwright smoke tests to CI.
+6. **Workout burn accuracy.** The buddy's burn comes from MET values and your timed sets, so it's roughly a quarter out either way for any one person (a wrist tracker is no better than about a fifth). Next: match heart rate from the Apple Health export to each session's start and end times, and compare a month of logged burn against the adaptive maintenance figure.
 
 Built-in nutrition values and AI estimates are estimates, not medical advice.
