@@ -110,3 +110,9 @@ export function logTimeToIso(iso, hhmm, dayStartHour = 0) {
   d.setHours(h, min, 0, 0)
   return d.toISOString()
 }
+
+/** The app's Christmas touches run from 1 December to 6 January (Twelfth Night), local time. */
+export function isChristmasSeason(now = new Date()) {
+  const m = now.getMonth()
+  return m === 11 || (m === 0 && now.getDate() <= 6)
+}

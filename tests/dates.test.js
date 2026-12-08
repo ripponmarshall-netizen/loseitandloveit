@@ -20,3 +20,13 @@ test('timeInputValue and formatTime round-trip a local time', () => {
   assert.equal(formatTime(iso), '6:45 pm')
   assert.equal(formatTime(null), '')
 })
+
+test('isChristmasSeason: 1 December to 6 January, local time', async () => {
+  const { isChristmasSeason } = await import('../src/lib/dates.js')
+  assert.equal(isChristmasSeason(new Date(2026, 10, 30, 23, 59)), false)
+  assert.equal(isChristmasSeason(new Date(2026, 11, 1, 0, 0)), true)
+  assert.equal(isChristmasSeason(new Date(2026, 11, 25)), true)
+  assert.equal(isChristmasSeason(new Date(2027, 0, 6, 23, 59)), true)
+  assert.equal(isChristmasSeason(new Date(2027, 0, 7, 0, 0)), false)
+  assert.equal(isChristmasSeason(new Date(2027, 6, 1)), false)
+})

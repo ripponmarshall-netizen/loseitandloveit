@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../appContext.js'
 import { supabase } from '../lib/supabase.js'
 import { ACTIVITY, CONDITIONS, ageFromBirthYear, cleanConditions, cmToFtIn, displayWeight, entryTotals } from '../lib/calc.js'
-import { formatShortDate, timeMs } from '../lib/dates.js'
+import { formatShortDate, isChristmasSeason, timeMs } from '../lib/dates.js'
 import { validateProfile, exactWeightKg } from '../lib/profileForm.js'
 import { APP_VERSION } from '../config.js'
 import { BUILTIN_FOODS } from '../data/foods.js'
@@ -329,6 +329,9 @@ export default function Settings() {
             <Segmented label="Appearance" value={prefs.theme} onChange={(t) => setPrefs({ theme: t })} options={[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']]} />
           </div>
         </div>
+        {isChristmasSeason() && (
+          <ToggleRow icon="snow" color="var(--red)" label="Christmas touches" sub="Snow and Mimi’s Santa hat, until 6 January" checked={prefs.christmas !== false} onChange={(v) => setPrefs({ christmas: v })} />
+        )}
       </ListSection>
 
       {mode === 'cloud' && sync && (

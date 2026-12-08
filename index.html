@@ -21,6 +21,14 @@
         var t = JSON.parse(localStorage.getItem('lili:prefs') || '{}').theme
         if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
       } catch (e) {}
+      // Christmas touches, 1 Dec to 6 Jan, unless turned off (see applyFestive in src/lib/prefs.js).
+      try {
+        var n = new Date()
+        var xmas = n.getMonth() === 11 || (n.getMonth() === 0 && n.getDate() <= 6)
+        if (xmas && JSON.parse(localStorage.getItem('lili:prefs') || '{}').christmas !== false) {
+          document.documentElement.classList.add('festive')
+        }
+      } catch (e) {}
     </script>
   </head>
   <body>

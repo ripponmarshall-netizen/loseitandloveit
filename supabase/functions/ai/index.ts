@@ -585,16 +585,35 @@ function coach(body: Record<string, unknown>, userId: string, day: string): Resp
   };
 
   const enc = new TextEncoder();
+  // If the app goes away mid-answer (chat closed, phone locked), stop the
+  // Claude request too instead of paying for tokens nobody will read.
+  const abort = new AbortController();
+  let open = true;
   const stream = new ReadableStream({
+    cancel() {
+      open = false;
+      abort.abort();
+    },
     async start(controller) {
-      const send = (o: unknown) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
+      const send = (o: unknown) => {
+        if (!open) return;
+        try {
+          controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
+        } catch {
+          open = false;
+          abort.abort();
+        }
+      };
       const usage: Record<string, number> = {};
       let wroteText = false;
       try {
         for (let round = 0; ; round++) {
           const lastRound = round >= MAX_TOOL_ROUNDS;
-          // deno-lint-ignore no-explicit-any
-          const s = anthropic.beta.messages.stream({ ...base, messages, ...(lastRound ? { tool_choice: { type: "none" } } : {}) } as any);
+          const s = anthropic.beta.messages.stream(
+            // deno-lint-ignore no-explicit-any
+            { ...base, messages, ...(lastRound ? { tool_choice: { type: "none" } } : {}) } as any,
+            { signal: abort.signal },
+          );
           let roundText = false;
           for await (const event of s) {
             if (event.type === "content_block_start" && (event.content_block as { type: string }).type === "fallback") {
@@ -623,14 +642,23 @@ function coach(body: Record<string, unknown>, userId: string, day: string): Resp
           send({ t: "status", v: `Checking food databases: ${queries.join(", ")}`.slice(0, 140) });
           messages.push({ role: "assistant", content: final.content });
           messages.push({ role: "user", content: await runFoodTools(toolUses, refs, sources) });
+          if (!open) break;
           send({ t: "status", v: "Mimi is thinking…" });
         }
       } catch (e) {
-        console.error("coach error", e);
-        send({ t: "error", message: friendlyError(e) });
+        if (abort.signal.aborted) {
+          console.log("[ai] coach: app disconnected, Claude request stopped");
+        } else {
+          console.error("coach error", e);
+          send({ t: "error", message: friendlyError(e) });
+        }
       } finally {
         await recordTokens(userId, day, usage);
-        controller.close();
+        try {
+          controller.close();
+        } catch {
+          // already closed by the app disconnecting
+        }
       }
     },
   });
