@@ -30,7 +30,7 @@ const ExerciseSheet = named(() => import('./components/ExerciseSheet.jsx'), 'Exe
 const ExerciseLibrarySheet = named(() => import('./components/ExerciseSheet.jsx'), 'ExerciseLibrarySheet')
 import { Icon, PenguinFace, PenguinLoader } from './components/ui.jsx'
 import TabBar from './components/TabBar.jsx'
-import { applyTheme, readPrefs, writePrefs } from './lib/prefs.js'
+import { applyFestive, applyTheme, readPrefs, writePrefs } from './lib/prefs.js'
 import { guessMeal } from './lib/quicklog.js'
 import { watchKeyboard } from './lib/viewport.js'
 import { buildMilestones } from './lib/milestones.js'
@@ -138,6 +138,8 @@ export default function App() {
     mq?.addEventListener?.('change', onChange)
     return () => mq?.removeEventListener?.('change', onChange)
   }, [prefs.theme])
+
+  useEffect(() => applyFestive(prefs.christmas), [prefs.christmas])
 
   const setPrefs = useCallback((patch) => {
     setPrefsState((p) => {
@@ -498,6 +500,8 @@ export default function App() {
   return (
     <AppCtx.Provider value={ctx}>
       <main className={`app${store && profile ? '' : ' bare'}`}>{body}</main>
+      {/* Christmas snow: shown only while :root.festive is set (styles.css). */}
+      <div className="snow" aria-hidden="true" />
       {toastMsg && (
         <div
           key={toastMsg.id}

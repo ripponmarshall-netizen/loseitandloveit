@@ -12,6 +12,15 @@ const face = (dx = 0) => `
     <circle class="pg-cheek" cx="${79 + dx}" cy="92" r="5"/><circle class="pg-cheek" cx="${121 + dx}" cy="92" r="5"/>
     <path class="pg-beak" d="M${93 + dx} 90h14l-7 9z"/>`
 
+// Santa hat, shown only in the Christmas season (:root.festive in styles.css).
+// Drawn for the 200-unit head; flip=true mirrors it so the tip droops left.
+const hat = (flip = false) => `
+    <g class="pg-xmas"${flip ? ' transform="translate(200 0) scale(-1 1)"' : ''}>
+      <path class="pg-hat" d="M76 62C77 48 89 41 103 41C117 41 127 48 131 58L124 60C122 56 119 54 116 53C120 56 123 59 125 62Z"/>
+      <rect class="pg-fur" x="72" y="58" width="56" height="12" rx="6"/>
+      <circle class="pg-fur" cx="130" cy="59" r="6"/>
+    </g>`
+
 const body = `
     <path class="pg-body" d="M100 52c30 0 46 26 48 60 2 34-16 60-48 60s-50-26-48-60c2-34 18-60 48-60z"/>
     <ellipse class="pg-white" cx="100" cy="128" rx="32" ry="40"/>`
@@ -34,6 +43,7 @@ export const PENGUIN_WORKOUT = `<svg class="pg pg-workout" viewBox="0 0 200 200"
     <path class="pg-band" d="M71 67c16-11 42-11 58 0l-2 7c-16-9-38-9-54 0z"/>
     <path class="pg-band" d="M127 69l14-7-1 11z"/>
     <path class="pg-drop" d="M146 62c3 5 5 8 5 11a5 5 0 0 1-10 0c0-3 2-6 5-11z"/>
+    ${hat()}
   </g>
 </svg>`
 
@@ -45,7 +55,7 @@ export const PENGUIN_THINKING = `<svg class="pg pg-thinking" viewBox="0 0 200 20
   <g class="pg-sway">
     <path class="pg-body" d="M56 110c-10 14-12 34-4 46 3 4 9 2 9-3 0-14 2-28 6-40z"/>
     ${body}
-    <g class="pg-head">${face()}</g>
+    <g class="pg-head">${face()}${hat(true)}</g>
     <path class="pg-body pg-chin" d="M141 104C152 120 134 128 112 106C106 100 110 93 116 95C124 98 133 99 141 104Z"/>
   </g>
   <g class="pg-bubbles">
@@ -66,4 +76,9 @@ export const PENGUIN_FACE = `<svg class="pg pg-face" viewBox="0 0 40 40" aria-hi
   <circle class="pg-glint" cx="16.7" cy="17.7" r="0.7"/><circle class="pg-glint" cx="24.7" cy="17.7" r="0.7"/>
   <circle class="pg-cheek" cx="12.6" cy="22" r="1.9"/><circle class="pg-cheek" cx="27.4" cy="22" r="1.9"/>
   <path class="pg-beak" d="M17.4 21.4h5.2l-2.6 3.4z"/>
+  <g class="pg-xmas">
+    <path class="pg-hat" d="M9 10C9 4.5 14 1.2 20.5 1.2C27 1.2 31.5 3.8 33.6 8.2L30.6 9.2C30 7.8 29 7 28 6.6C29.6 7.8 30.6 9 31 10Z"/>
+    <rect class="pg-fur" x="7.4" y="8.2" width="25.2" height="5.2" rx="2.6"/>
+    <circle class="pg-fur" cx="34.2" cy="8.6" r="2.7"/>
+  </g>
 </svg>`

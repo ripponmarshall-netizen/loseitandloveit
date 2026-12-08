@@ -83,6 +83,10 @@
   --pg-halo-a: #e3f0ff;
   --pg-halo-b: #f1e8ff;
   --pg-shadow: rgb(0 0 0 / 0.1);
+  /* Christmas season (:root.festive): Mimi's hat and the snow */
+  --pg-hat: #d62f3d;
+  --snow: #ffffff;
+  --snow-rim: rgb(96 128 176 / 0.22);
   /* Elevation */
   --shadow-card: 0 0.5px 1px rgb(0 0 0 / 0.04), 0 6px 22px -8px rgb(16 24 40 / 0.12);
   --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.06);
@@ -181,6 +185,9 @@
     --pg-halo-a: #0f2140;
     --pg-halo-b: #23143a;
     --pg-shadow: rgb(255 255 255 / 0.08);
+    --pg-hat: #e5484d;
+    --snow: rgb(255 255 255 / 0.5);
+    --snow-rim: transparent;
     --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.6);
     --shadow-thumb: 0 3px 8px rgb(0 0 0 / 0.3);
     --glass: rgb(36 36 40 / 0.66);
@@ -236,6 +243,9 @@
   --pg-halo-a: #0f2140;
   --pg-halo-b: #23143a;
   --pg-shadow: rgb(255 255 255 / 0.08);
+  --pg-hat: #e5484d;
+  --snow: rgb(255 255 255 / 0.5);
+  --snow-rim: transparent;
   --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.6);
   --shadow-thumb: 0 3px 8px rgb(0 0 0 / 0.3);
   --glass: rgb(36 36 40 / 0.66);
@@ -1654,6 +1664,41 @@ button.mimi-tip { cursor: pointer; }
 .pg-face-wrap { display: inline-block; flex: none; }
 .pg-face-wrap svg { width: 100%; height: 100%; display: block; }
 
+/* Christmas season, 1 Dec to 6 Jan (:root.festive, set by index.html and
+   prefs.js applyFestive; Settings can turn it off). Minimal on purpose: a
+   Santa hat on Mimi (it replaces the workout sweatband) and a little snow
+   behind the cards. */
+.pg .pg-hat { fill: var(--pg-hat); }
+.pg .pg-fur { fill: var(--pg-white); }
+.pg-xmas, .snow { display: none; }
+:root.festive .pg-xmas { display: inline; }
+:root.festive .pg-workout .pg-band { display: none; }
+:root.festive .snow {
+  display: block; position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+}
+/* Two layers of flakes at different sizes and speeds. Each tile is 360px tall
+   and each layer moves exactly one tile per loop, so the fall never jumps. */
+.snow::before, .snow::after {
+  content: ''; position: absolute; left: 0; right: 0; top: -360px; height: calc(100% + 360px);
+  animation: snow-fall 70s linear infinite;
+  will-change: transform;
+}
+.snow::before {
+  background-image:
+    radial-gradient(circle at 24px 40px, var(--snow) 1.3px, var(--snow-rim) 1.9px, transparent 3.2px),
+    radial-gradient(circle at 140px 150px, var(--snow) 1px, var(--snow-rim) 1.6px, transparent 2.8px),
+    radial-gradient(circle at 82px 268px, var(--snow) 1.2px, var(--snow-rim) 1.8px, transparent 3.1px);
+  background-size: 190px 360px;
+}
+.snow::after {
+  background-image:
+    radial-gradient(circle at 60px 90px, var(--snow) 2px, var(--snow-rim) 2.7px, transparent 4.1px),
+    radial-gradient(circle at 210px 300px, var(--snow) 1.7px, var(--snow-rim) 2.4px, transparent 3.8px);
+  background-size: 270px 360px;
+  animation-duration: 42s;
+}
+@keyframes snow-fall { to { transform: translateY(360px); } }
+
 /* Workout: squat with the bar overhead */
 .pg-workout .pg-lift { transform-origin: 100px 176px; animation: pg-squat 1.3s var(--ease) infinite; }
 .pg-workout .pg-bar { transform-origin: 100px 36px; animation: pg-bar 1.3s var(--ease) infinite; }
@@ -1976,7 +2021,7 @@ button.card.buddy-next { --c: var(--brand); background: color-mix(in srgb, var(-
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  .pg *, .celebrate-burst, .confetti, .ms-node.next .ms-dot, .skeleton, .water-glass i::before, .wins-flame svg { animation: none !important; }
+  .pg *, .snow::before, .snow::after, .celebrate-burst, .confetti, .ms-node.next .ms-dot, .skeleton, .water-glass i::before, .wins-flame svg { animation: none !important; }
   .confetti, .award.earned .award-medal::after, .celebrate-medal::after { display: none; }
   /* Keep loading visible: a frozen spinner reads as a hung app. */
   .spinner { animation: spin 1.6s linear infinite !important; }
