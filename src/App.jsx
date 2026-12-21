@@ -19,11 +19,12 @@ import { AppleImportSheet } from './components/AppleImport.jsx'
 import { MoodSheet, WaterSheet, WeightSheet } from './components/Checkin.jsx'
 import { DoseSheet, MedicationSheet } from './components/Glp1.jsx'
 import { MimiPeek, MimiProvider } from './components/MimiCheckin.jsx'
+import { reloadForUpdate } from './components/ErrorBoundary.jsx'
 import { ResumeWorkout } from './components/ResumeWorkout.jsx'
 
 // The workout buddy loads when first opened (its own chunk; the service
 // worker still stores it for offline use).
-const named = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })))
+const named = (load, name) => lazy(() => load().catch(reloadForUpdate).then((m) => ({ default: m[name] })))
 const BuddyScreen = named(() => import('./components/Buddy.jsx'), 'BuddyScreen')
 const SessionScreen = named(() => import('./components/Session.jsx'), 'SessionScreen')
 const ExerciseSheet = named(() => import('./components/ExerciseSheet.jsx'), 'ExerciseSheet')
@@ -329,7 +330,7 @@ export default function App() {
     msBaseline.current = { plan: msPlan, ids }
     if (added.length) {
       const m = added[added.length - 1]
-      const msg = m.kind === 'goal' ? '🏆 Goal reached! Amazing work.' : `🎉 Milestone reached: ${milestoneText(m, msUnits)}`
+      const msg = m.kind === 'goal' ? 'Goal reached. Well done.' : `Milestone reached: ${milestoneText(m, msUnits)}`
       // After the sheet's own "Weight saved" toast, which would otherwise replace this one.
       setTimeout(() => toast(msg), 1400)
     }

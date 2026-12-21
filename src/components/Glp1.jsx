@@ -77,7 +77,10 @@ export function BodyMap({ value, onChange, suggested, recent = [], readOnly = fa
 
 function DoseChips({ med, value, onChange, unit }) {
   const doses = MED_BY_ID[med]?.doses || []
-  const custom = value !== '' && value != null && !doses.some((d) => Math.abs(d - Number(value)) < 1e-6)
+  // Once the box is being typed in it keeps the text, even when what's there so
+  // far matches a chip: clearing it at "1" on the way to "1.7" logged 0.7.
+  const [typing, setTyping] = useState(false)
+  const custom = typing || (value !== '' && value != null && !doses.some((d) => Math.abs(d - Number(value)) < 1e-6))
   return (
     <>
       {doses.length > 0 && (
@@ -89,7 +92,10 @@ function DoseChips({ med, value, onChange, unit }) {
               className={`chip${Math.abs(d - Number(value)) < 1e-6 ? ' tinted' : ''}`}
               style={{ '--c': 'var(--purple)' }}
               aria-pressed={Math.abs(d - Number(value)) < 1e-6}
-              onClick={() => onChange(String(d))}
+              onClick={() => {
+                setTyping(false)
+                onChange(String(d))
+              }}
             >
               {d} {unit}
             </button>
@@ -98,7 +104,10 @@ function DoseChips({ med, value, onChange, unit }) {
       )}
       <label className="field">
         <span>{doses.length ? 'Or type the dose' : 'Dose'} ({unit})</span>
-        <input className="input" inputMode="decimal" value={custom || !doses.length ? value : ''} placeholder={doses.length ? 'Other dose' : 'e.g. 0.5'} onChange={(e) => onChange(e.target.value.replace(',', '.'))} />
+        <input className="input" inputMode="decimal" value={custom || !doses.length ? value : ''} placeholder={doses.length ? 'Other dose' : 'e.g. 0.5'} onChange={(e) => {
+          setTyping(true)
+          onChange(e.target.value.replace(',', '.'))
+        }} />
       </label>
     </>
   )
@@ -175,9 +184,10 @@ export function DoseSheet({ date, dose: existing, preset = {}, onClose }) {
 
   async function save() {
     if (!(doseNum > 0)) return toast('Enter the dose', 'error')
-    setBusy(true)
     // Before the day-start hour, a time belongs to the next calendar morning (late nights).
     const takenAt = logTimeToIso(day, time || '12:00', profile.day_start_hour ?? 0)
+    if (takenAt && Date.parse(takenAt) > Date.now() + 5 * 60e3) return toast('That time hasn’t happened yet.', 'error')
+    setBusy(true)
     const row = {
       log_date: day,
       taken_at: takenAt || new Date().toISOString(),
@@ -253,7 +263,7 @@ export function DoseSheet({ date, dose: existing, preset = {}, onClose }) {
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="As on the pen or box" maxLength={80} />
         </label>
       )}
-      <DoseChips med={med} value={amount} onChange={setAmount} unit={unit} />
+      <DoseChips key={med} med={med} value={amount} onChange={setAmount} unit={unit} />
       {step && (
         <p className="list-footer field-note">
           Step {step.step} of {step.of} on the usual {info.label} ladder{step.isTop ? ' (top dose)' : ''}. Only change dose as your prescriber says.
@@ -360,7 +370,8 @@ export function MedicationSheet({ onClose }) {
       if (patch.glp1_med && noDoses && logFirst && patch.glp1_started_on) {
         await store.addDose({
           log_date: patch.glp1_started_on,
-          taken_at: new Date(`${patch.glp1_started_on}T09:00`).toISOString(),
+          // 9 am, or now if it isn't 9 yet today.
+          taken_at: new Date(Math.min(Date.now(), Date.parse(`${patch.glp1_started_on}T09:00`))).toISOString(),
           med: patch.glp1_med,
           med_name: patch.glp1_name || info.label,
           dose: patch.glp1_dose,
@@ -389,7 +400,7 @@ export function MedicationSheet({ onClose }) {
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="As on the pen or box" maxLength={80} />
         </label>
       )}
-      <DoseChips med={med} value={amount} onChange={setAmount} unit={info.unit} />
+      <DoseChips key={med} med={med} value={amount} onChange={setAmount} unit={info.unit} />
       <div className="grid2">
         <label className="field">
           <span>How often</span>

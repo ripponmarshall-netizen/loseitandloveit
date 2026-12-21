@@ -5,7 +5,7 @@ import { estimateMeal, photoToBase64, searchFoodDatabases } from '../lib/ai.js'
 import { buildRefs, correctionRefs, dbItemToFood, gramsToServings, isBarcode, isCorrection, rankFoods } from '../lib/foodSearch.js'
 import { formatDayLabel } from '../lib/dates.js'
 import { foodEmoji } from '../lib/foodEmoji.js'
-import { kcalLooksWrong, validServings } from '../lib/calc.js'
+import { kcalLooksWrong, parseAmount, validServings } from '../lib/calc.js'
 import { MEALS, MEAL_LABEL } from '../lib/meals.js'
 import { CountUp, Icon, Segmented, Sheet, Spinner, Stepper, Switch, Thinking, useSheetClose } from './ui.jsx'
 
@@ -185,10 +185,14 @@ function SearchTab({ date, meal, onDone, onAskAi, initialQuery = '', drinks = fa
   // left (not on every keystroke): what the food list should add next.
   const typed = q.trim()
   const miss = useRef(null)
-  miss.current = typed.length >= 3 && !isBarcode(typed) && localCount === 0 && !online.loading ? typed : null
+  const noted = useRef(null)
+  miss.current = typed.length >= 3 && typed !== noted.current && !isBarcode(typed) && localCount === 0 && !online.loading ? typed : null
   useEffect(() => () => miss.current && store.logFoodFeedback({ kind: 'search_miss', query: miss.current }).catch(() => {}), [store])
   const pickOnline = (f) => {
-    if (miss.current) store.logFoodFeedback({ kind: 'search_miss', query: miss.current, picked: f.name }).catch(() => {})
+    if (miss.current) {
+      store.logFoodFeedback({ kind: 'search_miss', query: miss.current, picked: f.name }).catch(() => {})
+      noted.current = miss.current // so closing the sheet doesn't count the same search twice
+    }
     setPicked(f)
   }
 
@@ -494,7 +498,7 @@ function AiTab({ date, meal, onDone, initialText = '' }) {
 
   const update = (key, k, v) => setResult((r) => ({ ...r, items: r.items.map((it) => (it.key === key ? { ...it, [k]: v } : it)) }))
   const chosen = result?.items.filter((it) => it.on) || []
-  const chosenKcal = chosen.reduce((s, it) => s + (Number(it.calories) || 0), 0)
+  const chosenKcal = Math.round(chosen.reduce((s, it) => s + parseAmount(it.calories), 0))
 
   function submit() {
     const entries = chosen.map((it) => ({
@@ -503,10 +507,10 @@ function AiTab({ date, meal, onDone, initialText = '' }) {
       name: it.name,
       serving: it.serving,
       servings: 1,
-      calories: Number(it.calories) || 0,
-      protein_g: Number(it.protein_g) || 0,
-      carbs_g: Number(it.carbs_g) || 0,
-      fat_g: Number(it.fat_g) || 0,
+      calories: parseAmount(it.calories),
+      protein_g: parseAmount(it.protein_g),
+      carbs_g: parseAmount(it.carbs_g),
+      fat_g: parseAmount(it.fat_g),
       source: 'ai',
     }))
     chosen.forEach((it, i) => {
@@ -635,10 +639,10 @@ function QuickTab({ date, meal, onDone }) {
       name: f.name.trim() || 'Quick add',
       serving: f.serving.trim() || null,
       servings: 1,
-      calories: Number(f.calories) || 0,
-      protein_g: Number(f.protein_g) || 0,
-      carbs_g: Number(f.carbs_g) || 0,
-      fat_g: Number(f.fat_g) || 0,
+      calories: parseAmount(f.calories),
+      protein_g: parseAmount(f.protein_g),
+      carbs_g: parseAmount(f.carbs_g),
+      fat_g: parseAmount(f.fat_g),
       source: 'quick',
     }
     if (kcalLooksWrong(entry) && !window.confirm(`${Math.round(entry.calories).toLocaleString('en-GB')} kcal in one item. Is that right?`)) return
@@ -672,7 +676,7 @@ function QuickTab({ date, meal, onDone }) {
           <Switch checked={saveToMine} onChange={setSaveToMine} label="Save to My foods" />
         </label>
       </div>
-      <button className="btn block" disabled={busy || !f.calories}>
+      <button className="btn block" disabled={busy || !(parseAmount(f.calories) > 0)}>
         Add to {MEAL_LABEL[meal]}
       </button>
     </form>

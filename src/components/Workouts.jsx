@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../appContext.js'
-import { HOME_ACTIVITIES, activityKcal, burnRange, estimateWorkoutKcal, exerciseAllowance, formatLoad, isGuided, kmhToMph, mphToKmh, workoutSummary } from '../lib/calc.js'
+import { HOME_ACTIVITIES, activityKcal, burnRange, estimateWorkoutKcal, exerciseAllowance, formatLoad, isGuided, kmhToMph, mphToKmh, parseAmount, parseNum, workoutSummary } from '../lib/calc.js'
 import { addDays, formatDayLabel, formatShortDate } from '../lib/dates.js'
 import { useDay } from '../lib/useDay.js'
 import { HOME_PRESETS, TREADMILL_PRESETS } from '../data/workouts.js'
@@ -343,8 +343,8 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
   const imperial = units === 'imperial'
   const weightKg = currentWeightKg || Number(profile.start_weight_kg)
 
-  const speedKmh = f.speed ? (imperial ? mphToKmh(Number(f.speed)) : Number(f.speed)) : 0
-  const minutes = Number(f.duration_min) || 0
+  const speedKmh = f.speed ? (imperial ? mphToKmh(parseAmount(f.speed)) : parseAmount(f.speed)) : 0
+  const minutes = parseAmount(f.duration_min)
   const guided = !!workout && isGuided(workout)
   // The exercise list (for each move's MET) loads with the workout buddy; fetch it only when needed.
   const [mets, setMets] = useState(null)
@@ -381,7 +381,7 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
             ...base,
             name: f.name.trim() || (f.mode === 'run' ? 'Treadmill run' : 'Treadmill walk'),
             speed_kmh: speedKmh ? r1(speedKmh) : null,
-            incline_pct: Number(f.incline_pct) || 0,
+            incline_pct: parseNum(f.incline_pct) || 0,
             mode: f.mode,
             distance_km: speedKmh && minutes ? Math.round(((speedKmh * minutes) / 60) * 100) / 100 : null,
           }
@@ -394,13 +394,13 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
           }
     // A guided session's own estimate until its exercises' METs have loaded.
     const estimate = guided && !mets ? Number(workout.calories_burned) || 0 : estimateWorkoutKcal(w, weightKg, mets ? (id) => mets[id]?.met ?? 4 : null)
-    const manual = f.manualKcal !== '' && !Number.isNaN(Number(f.manualKcal))
+    const manual = f.manualKcal !== '' && !Number.isNaN(parseNum(f.manualKcal))
     // Apple's own figure stays marked as from the watch until it's changed.
-    const fromDevice = workout?.calories_source === 'device' && manual && Math.round(Number(f.manualKcal)) === Number(workout.calories_burned)
+    const fromDevice = workout?.calories_source === 'device' && manual && Math.round(parseNum(f.manualKcal)) === Number(workout.calories_burned)
     return {
       ...w,
       source: workout?.source ?? null,
-      calories_burned: manual ? Math.round(Number(f.manualKcal)) : estimate,
+      calories_burned: manual ? Math.round(parseNum(f.manualKcal)) : estimate,
       calories_source: fromDevice ? 'device' : manual ? 'manual' : 'estimate',
       estimate,
     }
@@ -409,7 +409,7 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
   function onSpeed(e) {
     const v = e.target.value
     setF((s) => {
-      const kmh = v ? (imperial ? mphToKmh(Number(v)) : Number(v)) : 0
+      const kmh = v ? (imperial ? mphToKmh(parseAmount(v)) : parseAmount(v)) : 0
       return { ...s, speed: v, mode: s.modeTouched ? s.mode : kmh >= 8 ? 'run' : 'walk' }
     })
   }
@@ -457,13 +457,13 @@ export function WorkoutSheet({ date, workout, preset, onClose }) {
 
   const { estimate, ...toSave } = record
   // Mirror the table's check constraints so a bad value gets a clear message, not a database error.
-  const incline = Number(f.incline_pct) || 0
+  const incline = parseNum(f.incline_pct) || 0
   const problem =
     minutes > 600 ? 'Keep it under 600 minutes.'
       : f.kind === 'treadmill' && speedKmh > 25 ? `Speed looks too high (max ${imperial ? '15.5 mph' : '25 km/h'}).`
         : f.kind === 'treadmill' && (incline < -5 || incline > 40) ? 'Incline should be between −5% and 40%.'
           : f.kind === 'treadmill' && record.distance_km > 100 ? 'Distance looks too long (max 100 km).'
-            : f.manualKcal !== '' && (Number.isNaN(Number(f.manualKcal)) || Number(f.manualKcal) < 0 || Number(f.manualKcal) > 5000) ? 'Your own number should be 0–5000 kcal.'
+            : f.manualKcal !== '' && (Number.isNaN(parseNum(f.manualKcal)) || parseNum(f.manualKcal) < 0 || parseNum(f.manualKcal) > 5000) ? 'Your own number should be 0–5000 kcal.'
               : null
   const needsSpeed = f.kind === 'treadmill' && !(speedKmh > 0)
   const picking = f.kind === 'other' && !f.type && !workout

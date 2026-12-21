@@ -186,3 +186,15 @@ test('toWorkout: a row the workouts table accepts, with the burn from the timed 
   assert.equal(w.calories_burned, expected.kcal)
   assert.ok(w.duration_min >= 1)
 })
+
+test('a move swapped part-way keeps its own sets, and the new one starts fresh', () => {
+  let s = startSession({ title: 'A', date: '2026-11-29', items: [{ ex: 'goblet_squat', sets: 3, reps: [8, 12], rest: 0, kg: 12 }], now: T0 })
+  s = beginSet(s, T0)
+  s = completeSet(s, T0 + 40 * S, { reps: 10, kg: 20 })
+  s = swapExercise(s, 'plank')
+  assert.equal(suggestedKg(s), null, 'the squat weight is not offered for the new move')
+  s = beginSet(s, T0 + 60 * S)
+  s = finishSession(s, T0 + 80 * S)
+  const { exercises } = summarise(s)
+  assert.deepEqual(exercises.map((x) => [x.ex, x.sets]), [['goblet_squat', 1], ['plank', 1]])
+})

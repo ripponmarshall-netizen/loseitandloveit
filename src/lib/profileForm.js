@@ -1,5 +1,5 @@
 // Profile <-> form conversion and validation. Pure, so it is unit-tested.
-import { cleanConditions, cmToFtIn, ftInToCm, kgToLb, lbToKg } from './calc.js'
+import { cleanConditions, cmToFtIn, ftInToCm, kgToLb, lbToKg, parseNum } from './calc.js'
 
 export const PACES = {
   metric: [0.25, 0.5, 0.75, 1].map((kg) => [kg, `${kg} kg a week`]),
@@ -62,7 +62,7 @@ export function fromForm(f) {
   const num = (v) => Number(String(v).trim().replace(',', '.'))
   const toKg = (v) => (v ? r1(f.units === 'imperial' ? lbToKg(num(v)) : num(v)) : null)
   const height =
-    f.units === 'imperial' ? (f.ft ? r1(ftInToCm(f.ft, f.inch || 0)) : null) : f.height_cm ? Number(f.height_cm) : null
+    f.units === 'imperial' ? (f.ft ? r1(ftInToCm(f.ft, f.inch || 0)) : null) : f.height_cm ? num(f.height_cm) : null
   return {
     display_name: f.display_name.trim() || null,
     sex: f.sex,
@@ -75,8 +75,8 @@ export function fromForm(f) {
     weekly_rate_kg: Number(f.weekly_rate_kg),
     day_start_hour: Number(f.day_start_hour),
     coach_notes: f.coach_notes.trim() || null,
-    calorie_target_override: f.calorie_target_override ? Number(f.calorie_target_override) : null,
-    protein_target_override: f.protein_target_override ? Number(f.protein_target_override) : null,
+    calorie_target_override: f.calorie_target_override ? parseNum(f.calorie_target_override) : null,
+    protein_target_override: f.protein_target_override ? parseNum(f.protein_target_override) : null,
     exercise_eatback_pct: Number(f.exercise_eatback_pct) || 0,
     conditions: cleanConditions(f.conditions, f.sex),
   }
@@ -113,9 +113,9 @@ export function validateProfile(v, groups = ['about', 'body', 'goal', 'targets']
   }
   if (has('targets')) {
     const c = v.calorie_target_override
-    if (c != null && (c < 800 || c > 6000)) return 'A manual calorie target must be between 800 and 6000 kcal.'
+    if (c != null && !(c >= 800 && c <= 6000)) return 'A manual calorie target must be between 800 and 6000 kcal.'
     const p = v.protein_target_override
-    if (p != null && (p < 20 || p > 400)) return 'A manual protein target must be between 20 and 400 g.'
+    if (p != null && !(p >= 20 && p <= 400)) return 'A manual protein target must be between 20 and 400 g.'
   }
   return null
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../appContext.js'
 import { MEALS, MEAL_COLOR, MEAL_ICON, MEAL_LABEL } from '../lib/meals.js'
-import { entryTotals, exerciseAllowance, kcalLooksWrong, ringsClosed, sumEntries, validServings } from '../lib/calc.js'
+import { entryTotals, exerciseAllowance, kcalLooksWrong, parseAmount, ringsClosed, sumEntries, validServings } from '../lib/calc.js'
 import { addDays, formatDayLabel, formatLongDate } from '../lib/dates.js'
 import { dailyNudge, glp1Plan } from '../lib/glp1.js'
 import { useDay } from '../lib/useDay.js'
@@ -391,10 +391,10 @@ function EditEntry({ entry, onClose }) {
     name: e.name.trim() || entry.name,
     meal: e.meal,
     servings: servings ?? 1,
-    calories: Number(e.calories) || 0,
-    protein_g: Number(e.protein_g) || 0,
-    carbs_g: Number(e.carbs_g) || 0,
-    fat_g: Number(e.fat_g) || 0,
+    calories: parseAmount(e.calories),
+    protein_g: parseAmount(e.protein_g),
+    carbs_g: parseAmount(e.carbs_g),
+    fat_g: parseAmount(e.fat_g),
   })
 
   return (

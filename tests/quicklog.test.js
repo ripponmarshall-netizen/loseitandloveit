@@ -51,3 +51,14 @@ test('any Apple workout type is recognised when it has a duration or stands alon
   assert.equal(parseQuickLog('golf ball cake').type, 'food')
   assert.equal(parseQuickLog('curling iron').type, 'food')
 })
+
+test('hours and minutes add up, thousands have commas, and "not good" is not good', () => {
+  assert.equal(parseQuickLog('1 hr 30 min run').minutes, 90)
+  assert.equal(parseQuickLog('1h30 cycling').minutes, 90)
+  assert.equal(parseQuickLog('1.5 hours walk').minutes, 90)
+  assert.equal(parseQuickLog('45 min walk').minutes, 45)
+  assert.equal(parseQuickLog('1,500 ml water').ml, 1500)
+  assert.equal(parseQuickLog('1,5 l water').ml, 1500)
+  assert.equal(parseQuickLog('feeling not good').mood, 2)
+  assert.equal(parseQuickLog('feeling good').mood, 4)
+})

@@ -180,11 +180,11 @@ function SummaryPanel({ saved, units, onDone }) {
         <div className="stat"><div className="l">Sets</div><div className="v num">{summary.setsDone}</div></div>
       </div>
       <div className="list">
-        {summary.exercises.map((x) => {
+        {summary.exercises.map((x, i) => {
           const ex = EXERCISE_BY_ID[x.ex]
           const sets = x.log.filter((l) => !l.skip).map((l) => (l.reps != null ? `${l.reps}${l.kg ? ` @ ${formatLoad(l.kg, units)}` : ''}` : `${Math.round(l.sec)} s`))
           return (
-            <div key={x.ex} className="list-row ex-row">
+            <div key={i} className="list-row ex-row">
               {ex && <ExThumb ex={ex} />}
               <span className="label">
                 <span className="ellipsis d-block">{x.name}</span>

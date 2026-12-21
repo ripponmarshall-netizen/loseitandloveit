@@ -233,9 +233,22 @@ export function entryTotals(e) {
   }
 }
 
+/**
+ * A typed number: "1,200" is twelve hundred, "1,5" is one and a half.
+ * NaN when it isn't a number (callers decide what that means).
+ */
+export function parseNum(v) {
+  const s = String(v ?? '').trim().replace(/\s+/g, '')
+  if (!s) return NaN
+  return Number(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.'))
+}
+
+/** A typed amount for the log: never negative, 0 when it can't be read. */
+export const parseAmount = (v) => Math.max(0, parseNum(v) || 0)
+
 /** Servings as typed, or null while the field holds nothing usable (empty, 0, text, negative). */
 export function validServings(v) {
-  const n = Number(v)
+  const n = parseNum(v)
   return Number.isFinite(n) && n > 0 ? n : null
 }
 

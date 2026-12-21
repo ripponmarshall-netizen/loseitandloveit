@@ -129,9 +129,9 @@ export default function Settings() {
     e.target.value = ''
     if (!file) return
     try {
-      const data = JSON.parse(await file.text())
+      const data = await file.text().then(JSON.parse).catch(() => null)
       // Backups keep the app's first id, so files made before the rename still import.
-      if (data.app !== 'loseitandloveit') throw new Error('That file is not a Mimi backup.')
+      if (data?.app !== 'loseitandloveit') throw new Error('That file is not a Mimi backup.')
       if (!window.confirm(`Import ${data.entries?.length || 0} food entries and ${data.weights?.length || 0} weigh-ins? Anything already in your log is skipped, so importing the same file twice is safe.`)) return
       await store.importAll(data)
       const p = await store.getProfile()
@@ -348,10 +348,10 @@ export default function Settings() {
         </ListSection>
       )}
 
-      <ListSection header="Your data" footer={mode === 'local' ? 'Local mode: if iOS clears website data, it’s gone. Export regularly or create an account.' : 'Imports add entries; they don’t merge.'}>
+      <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importJson} />
+      <ListSection header="Your data" footer={mode === 'local' ? 'Local mode: if iOS clears website data, it’s gone. Export regularly or create an account.' : 'Importing adds what’s missing. Anything already in your log is skipped.'}>
         <ListRow icon="download" color="var(--blue)" label="Export backup (JSON)" onClick={exportJson} />
         <ListRow icon="table" color="var(--green)" label="Export food log (CSV)" onClick={exportCsv} />
-        <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importJson} />
         <ListRow icon="share" color="var(--orange)" label="Import backup" onClick={() => importRef.current.click()} />
         {mode === 'local' && <ListRow icon="trash" color="var(--red)" label="Delete all data on this device" className="destructive" onClick={wipeLocal} />}
       </ListSection>

@@ -665,17 +665,19 @@ export function MiniMarkdown({ text }) {
   let list = null
   for (const raw of text.split('\n')) {
     const line = raw.trimEnd()
-    const m = line.match(/^\s*(?:([-*•])|\d+[.)])\s+(.*)$/)
+    const m = line.match(/^\s*(?:([-*•])|(\d+)[.)])\s+(.*)$/)
     if (m) {
       const type = m[1] ? 'ul' : 'ol'
       if (!list || list.type !== type) {
-        list = { type, items: [] }
+        list = { type, start: Number(m[2]) || 1, items: [] }
         blocks.push(list)
       }
-      list.items.push(m[2])
-    } else {
+      list.items.push(m[3])
+    } else if (line.trim()) {
+      // A blank line doesn't end a list: steps are often spaced out, and
+      // closing it there restarted every one at 1.
       list = null
-      if (line.trim()) blocks.push({ type: 'p', text: line.replace(/^#+\s*/, '') })
+      blocks.push({ type: 'p', text: line.replace(/^#+\s*/, '') })
     }
   }
   const inline = (s, k) =>
@@ -686,7 +688,7 @@ export function MiniMarkdown({ text }) {
     if (b.type === 'p') return <p key={i}>{inline(b.text, i)}</p>
     const List = b.type
     return (
-      <List key={i}>
+      <List key={i} start={b.type === 'ol' && b.start > 1 ? b.start : undefined}>
         {b.items.map((it, j) => (
           <li key={j}>{inline(it, `${i}-${j}`)}</li>
         ))}

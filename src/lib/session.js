@@ -78,12 +78,16 @@ export const currentStep = (s) => s.steps[s.i] || null
 export const nextStep = (s) => s.steps[s.i + 1] || null
 export const isDone = (s) => s.status === 'done'
 
+// Same slot in the plan and still the same exercise: after a swap, the old
+// move's reps and weight say nothing about the new one.
+const sameMove = (a, b) => a.item === b.item && a.ex === b.ex
+
 /** Reps to suggest for a set: what the last set of this move managed, else the top of the range. */
 export function suggestedReps(s, i = s.i) {
   const step = s.steps[i]
   if (!step || !step.reps) return null
   for (let k = i - 1; k >= 0; k--) {
-    if (s.steps[k].item === step.item && s.log[k] && !s.log[k].skip && s.log[k].reps != null) return s.log[k].reps
+    if (sameMove(s.steps[k], step) && s.log[k] && !s.log[k].skip && s.log[k].reps != null) return s.log[k].reps
   }
   return step.reps[1]
 }
@@ -93,7 +97,7 @@ export function suggestedKg(s, i = s.i) {
   const step = s.steps[i]
   if (!step) return null
   for (let k = i - 1; k >= 0; k--) {
-    if (s.steps[k].item === step.item && s.log[k]?.kg > 0) return s.log[k].kg
+    if (sameMove(s.steps[k], step) && s.log[k]?.kg > 0) return s.log[k].kg
   }
   return step.kg
 }
@@ -302,8 +306,10 @@ export function summarise(s) {
   s.steps.forEach((st, k) => {
     const l = s.log[k]
     if (!l) return
-    if (!byItem.has(st.item)) byItem.set(st.item, { step: st, logs: [] })
-    byItem.get(st.item).logs.push(l)
+    // Swapped part-way through: the sets before and after belong to different moves.
+    const key = `${st.item}|${st.ex}`
+    if (!byItem.has(key)) byItem.set(key, { step: st, logs: [] })
+    byItem.get(key).logs.push(l)
   })
   const exercises = [...byItem.values()].map(({ step, logs }) => ({
     ex: step.ex,

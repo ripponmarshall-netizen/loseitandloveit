@@ -258,6 +258,7 @@ export function BuddyScreen({ onClose }) {
   const [questions, setQuestions] = useState(null)
   const [changes, setChanges] = useState([])
   const [openKey, setOpenKey] = useState(null)
+  const [kept, setKept] = useState(null) // the current plan, while choosing a new one
   const c = useMemo(() => constraintsFor(prefs, profile), [prefs, profile])
   const ai = mode === 'cloud'
 
@@ -427,6 +428,7 @@ export function BuddyScreen({ onClose }) {
             </button>
           )}
           <button type="button" className={`btn block${ai ? ' secondary' : ''}`} disabled={busy} onClick={makeRulesPlan}>Use the app’s own plan</button>
+          {kept && <button type="button" className="btn plain block" disabled={busy} onClick={() => setPlan(kept)}>Keep my current plan</button>}
         </div>
         <p className="list-footer">{ai ? 'Mimi picks from the app’s exercise list only, and the app checks every plan against your kit and limits. It uses one AI request.' : 'Planning with Mimi needs an account; the app’s own plan works on this phone.'}</p>
         <Extras workouts={workouts} today={today} c={c} prefs={prefs} onPreset={startPreset} onLibrary={() => openSheet('exerciseLibrary')} onSetup={() => setView('health')} />
@@ -485,7 +487,7 @@ export function BuddyScreen({ onClose }) {
           {ai && (
             <ListRow icon="sparkles" color="var(--purple)" label={busy ? 'Mimi is looking…' : 'Weekly check-in with Mimi'} sub="She reads your logged sessions and adjusts the plan" onClick={busy ? undefined : () => askMimi({ review: true })} />
           )}
-          <ListRow icon="refresh" color="var(--brand)" label="New plan" sub={ai ? 'Start a fresh 4-week block' : 'Rebuild from your setup'} onClick={() => setPlan(null)} />
+          <ListRow icon="refresh" color="var(--brand)" label="New plan" sub={ai ? 'Start a fresh 4-week block' : 'Rebuild from your setup'} onClick={() => { setKept(plan); setPlan(null) }} />
         </div>
         <Extras workouts={workouts} today={today} c={c} prefs={prefs} onPreset={startPreset} onLibrary={() => openSheet('exerciseLibrary')} onSetup={() => setView('health')} />
       </>
