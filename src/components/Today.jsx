@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../appContext.js'
-import { MEALS, MEAL_COLOR, MEAL_ICON, MEAL_LABEL } from '../lib/meals.js'
+import { MEALS, MEAL_LABEL } from '../lib/meals.js'
 import { entryTotals, exerciseAllowance, kcalLooksWrong, parseAmount, ringsClosed, sumEntries, validServings } from '../lib/calc.js'
 import { addDays, formatDayLabel, formatLongDate } from '../lib/dates.js'
 import { dailyNudge, glp1Plan } from '../lib/glp1.js'
 import { useDay } from '../lib/useDay.js'
 import { useWater, useWaterTarget } from './Checkin.jsx'
 import { LogDock } from './QuickLog.jsx'
-import { Avatar, CountUp, Icon, PageHeader, PenguinFace, SectionTitle, Sheet, Stepper, useSheetClose } from './ui.jsx'
-import { foodEmoji } from '../lib/foodEmoji.js'
-import { RingStack, WeekBalance, WeekRecapCard, WinsCard, useRecentLog, useRingCheer } from './Motivation.jsx'
+import { Avatar, CountUp, Icon, PageHeader, SectionTitle, Sheet, Stepper, useSheetClose } from './ui.jsx'
+import { ThisWeek, WeekRecapCard, useGoalCheer, useRecentLog } from './Motivation.jsx'
 import { MacroSplit } from './MealBreakdown.jsx'
 
 const fmt = (n) => Math.round(n).toLocaleString('en-GB')
@@ -78,15 +77,12 @@ export default function Today() {
   const proteinTarget = targets?.protein || 0
   const closed = ringsClosed({ kcal: totals.calories, kcalTarget: target, protein: totals.protein, proteinTarget, waterMl: water.ml, waterTarget })
   const allClosed = closed.calories && closed.protein && closed.water
-  const cheer = useRingCheer({ date, active: isToday, ready: entries !== null && day?.daily !== undefined, closed })
+  const cheer = useGoalCheer({ date, active: isToday, ready: entries !== null && day?.daily !== undefined, closed })
   const over = left < 0
-  // One ring, calories only: sea teal deepening as it goes round (sunshine
-  // into orange once over). Protein, carbs, fat and water are bars underneath,
-  // each in its own colour.
-  const kcalRing = [{ key: 'calories', value: totals.calories, max: target, a: over ? 'var(--sun)' : 'var(--ring-a)', b: over ? 'var(--over)' : 'var(--brand)' }]
-  const kcalPct = target > 0 ? Math.round((totals.calories / target) * 100) : 0
   const openMacros = () => openProgress('macros')
-  const emptyMeals = entries ? MEALS.filter((m) => !entries.some((e) => e.meal === m)) : []
+  // One stretch of the day line per meal, as a share of the target (or of what was eaten, once over).
+  const scale = Math.max(target, totals.calories) || 1
+  const mealKcal = MEALS.map((m) => sumEntries((entries || []).filter((e) => e.meal === m)).calories)
   const fresh = useFreshIds(entries, date)
 
   // Stepping between days slides the day in from the side you moved towards.
@@ -117,45 +113,29 @@ export default function Today() {
       </PageHeader>
 
       <div key={date} className="day-swap" data-dir={dayDir.current || undefined}>
-      {isToday && <WinsCard recent={recent} />}
-
-      <section className={`card hero-card rise${allClosed && isToday ? ' all-closed' : ''}`} style={{ '--i': 1 }}>
-        <button className="hero" onClick={() => openSheet('meal', { date, meal: 'all', onEdit: setEditing })} aria-label={`${fmt(Math.abs(left))} kcal ${over ? 'over' : 'left'}: ${fmt(totals.calories)} eaten of ${fmt(target)}. Open the day’s nutrition breakdown`}>
-          <RingStack rings={kcalRing} size={128} stroke={14} cheer={cheer}>
-            {closed.calories ? (
-              <span className="ring-done"><Icon name="check" size={20} strokeWidth={3.2} /></span>
-            ) : (
-              <>
-                <span className="ring-pct num">{kcalPct}%</span>
-                <span className="ring-pct-label">eaten</span>
-              </>
-            )}
-          </RingStack>
-          <div className="grow hero-stats">
-            <div className="hero-left">
-              <span className="hero-big num"><CountUp value={Math.abs(left)} /></span>
-              <span className={`hero-unit${over ? ' over' : ''}`}>{over ? 'kcal over' : 'kcal left'}</span>
-            </div>
-            <span className="kcal-row"><span className="k">Eaten</span><span className="v num">{fmt(totals.calories)}</span></span>
-            <span className="kcal-row"><span className="k">Goal</span><span className="v num">{fmt(target)}</span></span>
-            {burned > 0 && (
-              <span className="hero-burn num">
-                <Icon name="flame" size={14} /> {allowance > 0 ? `+${fmt(allowance)} from exercise` : `${fmt(burned)} burned`}
-              </span>
-            )}
-          </div>
+      <section>
+        <button
+          className="hero"
+          onClick={() => openSheet('meal', { date, meal: 'all', onEdit: setEditing })}
+          aria-label={`${fmt(Math.abs(left))} kcal ${over ? 'over' : 'left'}: ${fmt(totals.calories)} eaten of ${fmt(target)}. Open the day’s nutrition breakdown`}
+        >
+          <span className={`hero-line${over ? ' over' : ''}`}>
+            <span className="hero-big num"><CountUp value={Math.abs(left)} /></span>
+            <span className="hero-unit">{over ? 'kcal over' : 'kcal left'}</span>
+            {closed.calories && <span className="hero-check"><Icon name="check" size={15} strokeWidth={2.6} /></span>}
+          </span>
+          <DayLine meals={mealKcal} target={target} scale={scale} cheer={cheer.includes('calories')} />
+          <span className="hero-foot">
+            <span><b className="num">{fmt(totals.calories)}</b> eaten</span>
+            {burned > 0 && <span className="num">{allowance > 0 ? `+${fmt(allowance)} from exercise` : `${fmt(burned)} burned`}</span>}
+            <span><b className="num">{fmt(target)}</b> goal</span>
+          </span>
         </button>
-        {allClosed && isToday && (
-          <div className="hero-cheer">
-            <PenguinFace size={26} />
-            <span>Calories, protein and water all on target today. Mimi’s proud of you.</span>
-          </div>
-        )}
-        <div className="goal-bars">
-          <GoalRow label="Protein" value={Math.round(totals.protein)} target={proteinTarget} unit="g" color="var(--protein)" done={closed.protein} cheer={cheer.includes('protein')} onClick={openMacros} />
-          <GoalRow label="Carbs" value={Math.round(totals.carbs)} target={targets?.carbs || 0} unit="g" color="var(--carbs)" limit onClick={openMacros} />
-          <GoalRow label="Fat" value={Math.round(totals.fat)} target={targets?.fat || 0} unit="g" color="var(--fat)" limit onClick={openMacros} />
-          <GoalRow
+        <div className="goal-cols">
+          <Goal label="Protein" value={Math.round(totals.protein)} target={proteinTarget} unit="g" color="var(--protein)" done={closed.protein} onClick={openMacros} />
+          <Goal label="Carbs" value={Math.round(totals.carbs)} target={targets?.carbs || 0} unit="g" color="var(--carbs)" limit onClick={openMacros} />
+          <Goal label="Fat" value={Math.round(totals.fat)} target={targets?.fat || 0} unit="g" color="var(--fat)" limit onClick={openMacros} />
+          <Goal
             label="Water"
             value={formatLitres(water.ml)}
             frac={waterTarget > 0 ? water.ml / waterTarget : 0}
@@ -163,15 +143,15 @@ export default function Today() {
             unit="L"
             color="var(--water)"
             done={closed.water}
-            cheer={cheer.includes('water')}
-            split
             onClick={() => openSheet('water', { date, daily })}
           />
         </div>
-        <WeekBalance recent={recent} date={date} />
+        {allClosed && isToday && (
+          <p className="all-closed-note"><Icon name="check" size={18} strokeWidth={2} /> Calories, protein and water all on target.</p>
+        )}
       </section>
 
-      <LogDock date={date} className="rise" style={{ '--i': 2 }} />
+      <LogDock date={date} />
 
       {nudge && (
         <div className={`nudge ${nudge.tone}`} role={nudge.tone === 'urgent' ? 'alert' : 'status'}>
@@ -180,14 +160,15 @@ export default function Today() {
         </div>
       )}
 
+      <ThisWeek recent={recent} date={date} />
+
       {isToday && <WeekRecapCard recent={recent} />}
 
       <SectionTitle title="Food" note={totals.calories > 0 ? `${fmt(totals.calories)} kcal` : null} />
       {entries === null ? (
-        <div className="list food-list skeleton-list" aria-label="Loading food">
+        <div className="list skeleton-list" aria-label="Loading food">
           {[0, 1, 2].map((i) => (
             <div key={i} className="list-row skeleton-row" style={{ '--i': i }}>
-              <span className="skeleton sk-icon" />
               <span className="grow">
                 <span className="skeleton sk-line" />
                 <span className="skeleton sk-line short" />
@@ -197,71 +178,46 @@ export default function Today() {
         </div>
       ) : (
         <>
-          {entries.length > 0 && (
-            <div className="list food-list">
-              {MEALS.filter((meal) => !emptyMeals.includes(meal)).map((meal) => {
-                const list = entries.filter((e) => e.meal === meal)
-                const kcal = sumEntries(list).calories
-                return (
-                  <div key={meal} className="meal-group">
-                    <div className="list-row meal-row" style={{ '--c': MEAL_COLOR[meal] }}>
-                      <button
-                        className="meal-open"
-                        onClick={() => openSheet('meal', { date, meal, onEdit: setEditing })}
-                        aria-label={`${MEAL_LABEL[meal]} nutrition: ${fmt(kcal)} kcal`}
-                      >
-                        <span className="meal-icon" aria-hidden="true"><Icon name={MEAL_ICON[meal]} duo strokeWidth={2.1} /></span>
-                        <span className="label headline">{MEAL_LABEL[meal]}</span>
-                        <Icon name="chart" size={16} className="meal-chart" />
-                        <span className="value num">{kcal > 0 ? fmt(kcal) : ''}</span>
-                      </button>
-                      <button className="meal-add" onClick={() => openAdd({ meal })} aria-label={`Add to ${MEAL_LABEL[meal]}`}>
-                        <Icon name="plus" strokeWidth={2.8} />
-                      </button>
-                    </div>
-                    {list.map((e) => (
-                      <button key={e.id} className={`list-row entry-row${fresh.has(e.id) ? ' fresh' : ''}`} onClick={() => setEditing(e)}>
-                        <span className="entry-emoji" aria-hidden="true">{foodEmoji(e.name, e.meal)}</span>
-                        <span className="label">
-                          <span className="ellipsis d-block">{e.name}</span>
-                          <span className="sub ellipsis">
-                            {Number(e.servings) !== 1 && `${Number(e.servings)} × `}
-                            {e.serving || (e.source === 'quick' ? 'Quick add' : '1 serving')}
-                            {e.source === 'ai' && (
-                              <>
-                                {' '}
-                                <span className="badge ai">AI</span>
-                              </>
-                            )}
-                          </span>
-                        </span>
-                        <span className="entry-kcal">{fmt(entryTotals(e).calories)}</span>
-                      </button>
-                    ))}
-                  </div>
-                )
-              })}
-            </div>
-          )}
           {entries.length === 0 && <p className="meal-empty-note small muted">Nothing logged yet. Pick a meal, or type what you ate above.</p>}
-          {emptyMeals.length > 0 && (
-            <div className={`meal-slots${entries.length ? '' : ' alone'}`}>
-              {emptyMeals.map((meal, i) => (
-                <button
-                  key={meal}
-                  type="button"
-                  className="meal-slot rise"
-                  style={{ '--c': MEAL_COLOR[meal], '--i': i }}
-                  onClick={() => openAdd({ meal })}
-                  aria-label={`Add ${MEAL_LABEL[meal]}`}
-                >
-                  <span className="meal-icon" aria-hidden="true"><Icon name={MEAL_ICON[meal]} duo strokeWidth={2.1} /></span>
-                  <span className="meal-slot-label">{MEAL_LABEL[meal]}</span>
-                  <span className="meal-slot-plus" aria-hidden="true"><Icon name="plus" strokeWidth={2.8} /></span>
-                </button>
-              ))}
-            </div>
-          )}
+          {MEALS.map((meal, i) => {
+            const list = entries.filter((e) => e.meal === meal)
+            return (
+              <div key={meal} className={`meal-group${list.length ? '' : ' empty'}`}>
+                <div className="meal-row">
+                  {list.length ? (
+                    <button
+                      className="meal-open"
+                      onClick={() => openSheet('meal', { date, meal, onEdit: setEditing })}
+                      aria-label={`${MEAL_LABEL[meal]} nutrition: ${fmt(mealKcal[i])} kcal`}
+                    >
+                      <span className="label headline">{MEAL_LABEL[meal]}</span>
+                      <span className="value num">{mealKcal[i] > 0 ? fmt(mealKcal[i]) : ''}</span>
+                    </button>
+                  ) : (
+                    <button className="meal-open" tabIndex={-1} aria-hidden="true" onClick={() => openAdd({ meal })}>
+                      <span className="label headline">{MEAL_LABEL[meal]}</span>
+                    </button>
+                  )}
+                  <button className="meal-add" onClick={() => openAdd({ meal })} aria-label={`Add to ${MEAL_LABEL[meal]}`}>
+                    <Icon name="plus" />
+                  </button>
+                </div>
+                {list.map((e) => (
+                  <button key={e.id} className={`entry-row${fresh.has(e.id) ? ' fresh' : ''}`} onClick={() => setEditing(e)}>
+                    <span className="label">
+                      <span className="ellipsis d-block">{e.name}</span>
+                      <span className="sub ellipsis">
+                        {Number(e.servings) !== 1 && `${Number(e.servings)} × `}
+                        {e.serving || (e.source === 'quick' ? 'Quick add' : '1 serving')}
+                        {e.source === 'ai' && ' · AI estimate'}
+                      </span>
+                    </span>
+                    <span className="entry-kcal">{fmt(entryTotals(e).calories)}</span>
+                  </button>
+                ))}
+              </div>
+            )
+          })}
         </>
       )}
 
@@ -307,35 +263,45 @@ const formatLitres = (ml) => {
   return l >= 10 ? l.toFixed(0) : l.toFixed(1)
 }
 
+/** The day's calories as one bar: a stretch per meal, empty up to the target, --over past it. */
+function DayLine({ meals, target, scale, cheer }) {
+  let room = target // what's left of the target as the meals are laid along it
+  const parts = []
+  meals.forEach((kcal, i) => {
+    const within = Math.max(0, Math.min(kcal, room))
+    if (within > 0) parts.push({ key: MEALS[i], w: within / scale })
+    if (kcal > within) parts.push({ key: `${MEALS[i]}-over`, w: (kcal - within) / scale, over: true })
+    room -= within
+  })
+  return (
+    <span className={`day-line${cheer ? ' cheer' : ''}`} aria-hidden="true">
+      {parts.map((p) => <i key={p.key} className={p.over ? 'over' : undefined} style={{ '--w': p.w * 100 }} />)}
+    </span>
+  )
+}
+
 /**
- * One daily goal as a bar: name, how far along, amount / goal. The last slot
- * says how it's going: a tick once a goal is hit (protein, water), an arrow
- * once a limit is passed (carbs, fat: `limit`), where a full bar alone would
- * look like success. `frac` overrides value / target when the shown numbers
- * are rounded (litres).
+ * One daily goal in a column: name, amount, how far along. A tick marks a goal
+ * that's hit (protein, water), an arrow a limit that's passed (carbs, fat:
+ * `limit`), where a full bar alone would look like success. `frac` overrides
+ * value / target when the shown numbers are rounded (litres).
  */
-function GoalRow({ label, value, target, unit, color, frac, done = false, limit = false, cheer = false, split = false, onClick }) {
+function Goal({ label, value, target, unit, color, frac, done = false, limit = false, onClick }) {
   const f = frac ?? (Number(target) > 0 ? value / target : 0)
   const pct = Math.min(100, Math.max(0, Math.round(f * 100)))
   const over = limit && f > 1
   const state = done ? ', goal hit' : over ? ', over the goal' : ''
   const aria = `${label}: ${value} of ${target} ${unit}${state}. ${label === 'Water' ? 'Log water' : 'Open macro trends in Progress'}`
   return (
-    <button type="button" className={`goal-row${done ? ' done' : ''}${over ? ' over' : ''}${cheer ? ' cheer' : ''}${split ? ' split' : ''}`} style={{ '--c': color }} onClick={onClick} aria-label={aria}>
-      <span className="goal-label">{label}</span>
-      <span className="goal-bar" aria-hidden="true">
-        <i style={{ width: `${pct}%` }} />
+    <button type="button" className={`goal-col${over ? ' over' : ''}`} style={{ '--c': color }} onClick={onClick} aria-label={aria}>
+      <span className="goal-label">
+        {label}
+        {done && <Icon name="check" size={13} strokeWidth={3} />}
+        {over && <Icon name="up" size={13} strokeWidth={3} />}
       </span>
-      <span className="goal-val num">
-        {value}
-        <span className="muted">
-          <span className="goal-of"> / {target}</span> {unit}
-        </span>
-      </span>
-      <span className="goal-tick" aria-hidden="true">
-        {done && <Icon name="check" size={10} strokeWidth={3.4} />}
-        {over && <Icon name="up" size={10} strokeWidth={3.4} />}
-      </span>
+      <span className="goal-val num">{value}<small> {unit}</small></span>
+      <span className="goal-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
+      <span className="goal-of num">of {target} {unit}</span>
     </button>
   )
 }

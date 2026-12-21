@@ -36,7 +36,6 @@ import { guessMeal } from './lib/quicklog.js'
 import { watchKeyboard } from './lib/viewport.js'
 import { buildMilestones } from './lib/milestones.js'
 import { milestoneText } from './components/Milestones.jsx'
-import { skyFor } from './components/Motivation.jsx'
 
 const MODE_KEY = 'lili:mode'
 const readMode = () => {
@@ -446,19 +445,9 @@ export default function App() {
   } else if ((!authReady && !store) || (store && profile === undefined)) {
     body = <PenguinLoader />
   } else if (!store) {
-    body = (
-      <>
-        <div className="sky" data-sky={skyFor(new Date(clock).getHours())} aria-hidden="true" />
-        <Auth onUseLocal={enterLocalMode} />
-      </>
-    )
+    body = <Auth onUseLocal={enterLocalMode} />
   } else if (profile === null) {
-    body = (
-      <>
-        <div className="sky" data-sky={skyFor(new Date(clock).getHours())} aria-hidden="true" />
-        <Onboarding />
-      </>
-    )
+    body = <Onboarding />
   } else {
     const show = (id) => (visited.has(id) || tab === id) && (
       <div key={id} hidden={tab !== id} className={tab === id ? 'page' : undefined} data-tab={id} data-dir={tab === id ? navDir || undefined : undefined}>
@@ -470,13 +459,10 @@ export default function App() {
     )
     body = (
       <MimiProvider>
-        {/* One sky behind every tab's header, outside the pages: a sliding page
-            would otherwise carry it along and shrink it to the page's width. */}
-        <div className="sky" data-sky={skyFor(new Date(clock).getHours())} aria-hidden="true" />
         <SyncPill sync={sync} />
         {TAB_ORDER.map(show)}
         {tab !== 'coach' && <MimiPeek />}
-        <TabBar tab={tab} setTab={goTab} onLog={() => openSheet('log', { date })} shrink={tab !== 'coach'} />
+        <TabBar tab={tab} setTab={goTab} onLog={() => openSheet('log', { date })} />
         {!screen && <ResumeWorkout />}
         {screen && SCREENS[screen.type] && (() => {
           const V = SCREENS[screen.type]
@@ -509,7 +495,7 @@ export default function App() {
           className={`toast${toastMsg.kind === 'error' ? ' error' : ''}${toastMsg.leaving ? ' leaving' : ''}`}
           role={toastMsg.kind === 'error' ? 'alert' : 'status'}
         >
-          {toastMsg.kind === 'error' && <Icon name="alert" size={20} strokeWidth={2.2} className="toast-icon" />}
+          {toastMsg.kind === 'error' && <Icon name="alert" size={20} className="toast-icon" />}
           <span>{toastMsg.msg}</span>
           {toastMsg.action && (
             <button
@@ -549,7 +535,7 @@ function SyncPill({ sync }) {
     : `Syncing ${n} change${n === 1 ? '' : 's'}…`
   return (
     <div className={`sync-pill${offline ? ' offline' : ''}`} role="status">
-      <Icon name={offline ? 'cloudOff' : 'cloud'} size={15} strokeWidth={2} />
+      <Icon name={offline ? 'cloudOff' : 'cloud'} size={15} />
       {text}
     </div>
   )

@@ -13,7 +13,7 @@ const mmss = (sec) => {
   const s = Math.max(0, Math.ceil(sec))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const PHASE = { warmup: ['Warm-up', 'var(--orange)'], main: ['Workout', 'var(--brand)'], cooldown: ['Cool-down', 'var(--indigo)'] }
+const PHASE = { warmup: 'Warm-up', main: 'Workout', cooldown: 'Cool-down' }
 
 /** Starting weight when none is known yet: light dumbbells, a light plate. */
 const firstLoad = (load, units) => (load === 'stack' ? (units === 'imperial' ? lbToKg(20) : 10) : units === 'imperial' ? lbToKg(10) : 5)
@@ -316,7 +316,7 @@ export function SessionScreen({ draft, back, onClose }) {
   const ex = step && EXERCISE_BY_ID[step.ex]
   const elapsed = s.startedAt ? (t - s.startedAt - s.pausedMs) / 1000 : 0
   const open = s.log.findIndex((l) => l?.open)
-  const [phaseLabel, phaseColor] = PHASE[step?.phase] || PHASE.main
+  const phaseLabel = PHASE[step?.phase] || PHASE.main
 
   async function save(rpe, notes) {
     setBusy(true)
@@ -407,13 +407,13 @@ export function SessionScreen({ draft, back, onClose }) {
                 <Icon name="play" size={18} /> Start next set
               </button>
               <button type="button" className="btn plain block" onClick={() => update((x) => S.addSet(x))}>
-                <Icon name="plus" size={16} /> One more set of {EXERCISE_BY_ID[s.steps[s.i - 1]?.ex]?.name || 'that'}
+                <Icon name="plus" size={16} /> Add another set
               </button>
             </div>
           </>
         ) : (
           <>
-            <span className="eyebrow sess-eyebrow" style={{ '--c': phaseColor }}>{phaseLabel} · set {step.set} of {step.of}</span>
+            <span className="eyebrow sess-eyebrow">{phaseLabel} · set {step.set} of {step.of}</span>
             <h1 className="sess-name">{ex.name}</h1>
             <p className="sess-target">{target()}</p>
             {step.note && <p className="small muted center">{step.note}</p>}
@@ -439,7 +439,7 @@ export function SessionScreen({ draft, back, onClose }) {
               )}
               {s.status === 'work' && (
                 <button type="button" className={`btn block${timed ? ' secondary' : ''}`} onClick={() => update((x, n) => S.completeSet(x, n))}>
-                  <Icon name="check" size={18} strokeWidth={2.6} /> {timed ? 'Done early' : 'Done'}
+                  <Icon name="check" size={18} strokeWidth={2} /> {timed ? 'Done early' : 'Done'}
                 </button>
               )}
             </div>

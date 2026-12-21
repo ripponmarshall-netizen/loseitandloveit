@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { SPRINGS, animateSpring } from '../lib/spring.js'
 import { Icon, PenguinFace } from './ui.jsx'
 import { useMimi } from './MimiCheckin.jsx'
@@ -14,13 +14,12 @@ const TABS = [
 const SCRUB_PX = 8 // a drag this far along the bar slides the lens instead of tapping
 
 /**
- * The tab bar: always on screen, frosted glass, Log in the middle. A lens
- * slides to the current tab on a spring and stretches with its speed; drag
- * along the bar to slide it yourself and let go on a tab to open it.
+ * The tab bar: docked, always on screen, Log in the middle. A mark slides to
+ * the current tab; drag along the bar to slide it yourself and let go on a
+ * tab to open it.
  */
-export default function TabBar({ tab, setTab, onLog, shrink = true }) {
+export default function TabBar({ tab, setTab, onLog }) {
   const barRef = useRef()
-  const compact = useCompactOnScroll(shrink, tab)
   const mimi = useMimi()
   const lensRef = useRef()
   const items = useRef({})
@@ -29,13 +28,11 @@ export default function TabBar({ tab, setTab, onLog, shrink = true }) {
   const drag = useRef(null)
   const suppressClick = useRef(false)
 
-  const paint = useCallback((x, v = 0) => {
+  const paint = useCallback((x) => {
     const el = lensRef.current
     if (!el || !pos.current) return
     pos.current.x = x
-    // Stretch along the motion, squash across it (volume kept), like a drop of liquid.
-    const s = Math.min(0.22, Math.abs(v) / 5000)
-    el.style.transform = `translateX(${x}px) scale(${1 + s}, ${1 - s * 0.45})`
+    el.style.transform = `translateX(${x}px)`
   }, [])
 
   const slotOf = (id) => {
@@ -96,7 +93,6 @@ export default function TabBar({ tab, setTab, onLog, shrink = true }) {
 
   const onPointerDown = (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
-    compact.expand() // full size while you use it, so the lens lines up under your finger
     drag.current = { id: e.pointerId, x0: e.clientX, scrubbing: false }
   }
   const onPointerMove = (e) => {
@@ -134,7 +130,7 @@ export default function TabBar({ tab, setTab, onLog, shrink = true }) {
   return (
     <nav
       ref={barRef}
-      className={`tab-bar${compact.on ? ' compact' : ''}`}
+      className="tab-bar"
       aria-label="Main"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -161,7 +157,7 @@ export default function TabBar({ tab, setTab, onLog, shrink = true }) {
             onClick={() => press(t)}
           >
             <span className="tab-glyph" aria-hidden="true">
-              {t.face ? <PenguinFace size={26} /> : <Icon name={t.icon} solid={on && !t.action} strokeWidth={t.action ? 2.8 : on ? 2.1 : 1.9} />}
+              {t.face ? <PenguinFace size={26} /> : <Icon name={t.icon} solid={on && !t.action} strokeWidth={t.action ? 2.2 : 1.6} />}
               {t.face && mimi.busy && <span className="tab-busy" />}
               {t.face && mimi.unseen && !on && <span className="mimi-dot" />}
             </span>
@@ -171,42 +167,4 @@ export default function TabBar({ tab, setTab, onLog, shrink = true }) {
       })}
     </nav>
   )
-}
-
-/**
- * Like iOS: the bar shrinks a little while you scroll down to read, and comes
- * back to full size when you scroll up, reach the top or bottom, switch tabs
- * or touch it.
- */
-function useCompactOnScroll(enabled, resetKey) {
-  const [on, setOn] = useState(false)
-  const hold = useRef(0)
-  useEffect(() => {
-    setOn(false)
-    hold.current = Date.now() + 800 // the scroll a tab switch causes isn't the user's
-  }, [resetKey])
-  useEffect(() => {
-    if (!enabled) return setOn(false)
-    let lastY = window.scrollY
-    let raf = 0
-    const onScroll = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
-        const y = window.scrollY
-        const atBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 24
-        if (Date.now() < hold.current) lastY = y
-        else if (y < 60 || atBottom) setOn(false)
-        else if (y > lastY + 8) setOn(true)
-        else if (y < lastY - 8) setOn(false)
-        else return // small jitter: keep lastY so slow scrolls still add up
-        lastY = y
-      })
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('scroll', onScroll)
-    }
-  }, [enabled])
-  return { on, expand: () => setOn(false) }
 }

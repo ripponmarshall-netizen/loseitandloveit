@@ -4,7 +4,7 @@ import { MOOD_BY_V } from '../data/glp1.js'
 import { doseStatusLabel, formatWater, glp1Plan, planDoseStatus } from '../lib/glp1.js'
 import { guessMeal, parseQuickLog } from '../lib/quicklog.js'
 import { displayWeight, isValidWeightKg, latestWeighIn, lbToKg, weeklyRate, weightUnit, weightValue } from '../lib/calc.js'
-import { MEAL_COLOR, MEAL_ICON, MEAL_LABEL } from '../lib/meals.js'
+import { MEAL_ICON, MEAL_LABEL } from '../lib/meals.js'
 import { useDay } from '../lib/useDay.js'
 import { useWater, useWaterTarget } from './Checkin.jsx'
 import { Icon } from './ui.jsx'
@@ -88,33 +88,29 @@ function useQuickLog(date, { onDone } = {}) {
   return { text, setText, submit, hint, day, water, plan }
 }
 
-/** The input itself: sparkle, field, send. */
+/** The field itself, with its send button inside. */
 function QuickLogField({ q, placeholder = 'Patty, 2 glasses water…', className = '', autoFocus = false }) {
   return (
     <>
       <form onSubmit={q.submit} className={`quick-log ${className}`}>
-        <div className="search-field grow">
-          <Icon name="sparkles" />
-          <input
-            className="input"
-            enterKeyHint="go"
-            placeholder={placeholder}
-            value={q.text}
-            onChange={(e) => q.setText(e.target.value)}
-            aria-label="Log anything"
-            autoFocus={autoFocus}
-          />
-        </div>
+        <input
+          className="input"
+          enterKeyHint="go"
+          placeholder={placeholder}
+          value={q.text}
+          onChange={(e) => q.setText(e.target.value)}
+          aria-label="Log anything"
+          autoFocus={autoFocus}
+        />
         <button className="send-btn" disabled={!q.text.trim()} aria-label="Log it">
-          <Icon name="up" strokeWidth={2.6} />
+          <Icon name="up" strokeWidth={2} />
         </button>
       </form>
-      {q.hint && <p className="quick-hint small">↵ {q.hint}</p>}
+      {q.hint && <p className="quick-hint small">{q.hint}</p>}
     </>
   )
 }
 
-const RING_C = 2 * Math.PI * 16.5
 const fmt = (n) => Math.round(n).toLocaleString('en-GB')
 
 // "Due today" -> "Due"; the full label is in the dose sheet.
@@ -146,27 +142,27 @@ function useDockItems(date, q) {
   const nextMeal = date === today ? guessMeal() : 'dinner'
 
   return [
-    { id: 'meal', icon: MEAL_ICON[nextMeal], color: MEAL_COLOR[nextMeal], label: 'Meal', value: MEAL_LABEL[nextMeal], onClick: () => openAdd({ meal: nextMeal }), aria: `Log ${MEAL_LABEL[nextMeal]}` },
+    { id: 'meal', icon: MEAL_ICON[nextMeal], label: 'Add food', value: MEAL_LABEL[nextMeal], onClick: () => openAdd({ meal: nextMeal }), aria: `Log ${MEAL_LABEL[nextMeal]}` },
     {
-      id: 'water', icon: 'drop', color: 'var(--cyan)', label: 'Water', value: formatWater(water.ml), pct: water.ml / waterTarget,
+      id: 'water', icon: 'drop', label: 'Water', value: formatWater(water.ml),
       done: water.ml >= waterTarget, onClick: () => openSheet('water', { date, daily }), aria: `Water: ${formatWater(water.ml)} of ${formatWater(waterTarget)}`,
     },
     {
-      id: 'workout', icon: 'run', color: 'var(--red)', label: 'Workout', value: workouts.length ? fmt(burned) : '—', unit: workouts.length ? 'kcal' : '',
+      id: 'workout', icon: 'run', label: 'Workout', value: workouts.length ? fmt(burned) : '—', unit: workouts.length ? 'kcal' : '',
       done: workouts.length > 0, alert: !!day?.workoutError, onClick: () => openSheet('workouts', { date }),
       aria: workouts.length ? `Workouts: ${workouts.length}, ${fmt(burned)} kcal` : 'Workouts: none yet',
     },
     {
-      id: 'mood', icon: mood ? null : 'smile', emoji: mood?.emoji, color: mood?.color || 'var(--yellow)', label: 'Mood', value: mood ? mood.label : '—',
+      id: 'mood', icon: mood?.icon || 'smile', label: 'Mood', value: mood ? mood.label : '—',
       done: !!mood, onClick: () => openSheet('mood', { date, daily }), aria: `Mood: ${mood ? mood.label : 'not checked in'}`,
     },
     {
-      id: 'weight', icon: 'scale', color: 'var(--indigo)', label: 'Weight', value: shownKg ? weightValue(shownKg, units).toFixed(1) : '—', unit: shownKg ? weightUnit(units) : '',
+      id: 'weight', icon: 'scale', label: 'Weight', value: shownKg ? weightValue(shownKg, units).toFixed(1) : '—', unit: shownKg ? weightUnit(units) : '',
       done: weighIn, onClick: () => openSheet('weight', { date }),
       aria: shownKg ? `Weight ${displayWeight(shownKg, units)}${signedRate ? `, trend ${signedRate}` : ''}` : 'Log a weigh-in',
     },
     plan && {
-      id: 'dose', icon: plan.route === 'oral' ? 'pill' : 'syringe', color: 'var(--purple)', label: 'GLP-1', value: dose ? shortDose(dose) : '…',
+      id: 'dose', icon: plan.route === 'oral' ? 'pill' : 'syringe', label: 'GLP-1', value: dose ? shortDose(dose) : '…',
       done: dose?.state === 'taken', alert: dose?.state === 'due' || dose?.state === 'overdue', onClick: () => openSheet('dose', { date }),
       aria: `GLP-1: ${dose ? doseStatusLabel(dose) : ''}`,
     },
@@ -177,30 +173,21 @@ function useDockItems(date, q) {
  * The one logging surface, on the Dashboard and in the + sheet: type anything
  * (AI handles food), or tap a shortcut that also shows the day's status.
  */
-export function LogDock({ date, onDone, autoFocus = false, bare = false, className = '', style }) {
+export function LogDock({ date, onDone, autoFocus = false }) {
   const { mode } = useApp()
   const q = useQuickLog(date, { onDone })
   const items = useDockItems(date, q)
   return (
-    <section className={`${bare ? '' : 'card '}log-dock ${className}`} style={style}>
+    <section className="log-dock">
       <QuickLogField q={q} autoFocus={autoFocus} placeholder={mode === 'cloud' ? 'What did you eat or do?' : 'Patty, 2 glasses water…'} />
       <div className="dock-row">
         {items.map((it) => (
-          <button key={it.id} type="button" className={`dock-item${it.done ? ' done' : ''}${it.alert ? ' alert' : ''}`} style={{ '--c': it.color }} onClick={it.onClick} aria-label={it.aria}>
-            <span className="dock-icon" aria-hidden="true">
-              {it.emoji ? <span className="dock-emoji">{it.emoji}</span> : <Icon name={it.icon} size={19} strokeWidth={2.1} duo />}
-              {/* Nothing yet: no ring (a zero-length round cap still draws a dot) */}
-              {it.pct > 0 && (
-                <svg className="dock-ring" viewBox="0 0 36 36">
-                  <circle cx="18" cy="18" r="16.5" strokeDasharray={`${Math.min(1, it.pct) * RING_C} ${RING_C}`} />
-                </svg>
-              )}
-            </span>
-            <span className="dock-value num ellipsis">
-              {it.value}
+          <button key={it.id} type="button" className={`dock-item${it.done ? ' done' : ''}${it.alert ? ' alert' : ''}`} onClick={it.onClick} aria-label={it.aria}>
+            <span className="dock-label"><Icon name={it.done && it.id !== 'mood' ? 'check' : it.icon} strokeWidth={it.done && it.id !== 'mood' ? 2.4 : 1.6} />{it.label}</span>
+            <span className={`dock-value num ellipsis${it.value === '—' ? ' none' : ''}`}>
+              {it.value === '—' ? 'Log' : it.value}
               {it.unit && <span className="dock-unit"> {it.unit}</span>}
             </span>
-            <span className="dock-label ellipsis">{it.label}</span>
           </button>
         ))}
       </div>

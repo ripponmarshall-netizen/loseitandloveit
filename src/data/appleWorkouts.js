@@ -11,19 +11,19 @@
 //   variants: names Apple shows in the Workout app, offered in the picker
 
 export const WORKOUT_GROUPS = {
-  walkrun: { label: 'Walking & running', icon: 'run', color: 'var(--green)' },
-  cycle: { label: 'Cycling', icon: 'bike', color: 'var(--orange)' },
-  water: { label: 'Water', icon: 'wave', color: 'var(--cyan)' },
-  cardio: { label: 'Gym cardio', icon: 'heart', color: 'var(--pink)' },
-  strength: { label: 'Strength', icon: 'dumbbell', color: 'var(--orange)' },
-  mind: { label: 'Yoga & mobility', icon: 'leaf', color: 'var(--mint)' },
-  dance: { label: 'Dance', icon: 'music', color: 'var(--purple)' },
-  combat: { label: 'Combat', icon: 'target', color: 'var(--red)' },
-  team: { label: 'Team sports', icon: 'ball', color: 'var(--indigo)' },
-  racquet: { label: 'Racquet sports', icon: 'racquet', color: 'var(--teal)' },
-  outdoor: { label: 'Outdoors', icon: 'mountain', color: 'var(--green)' },
-  winter: { label: 'Snow & ice', icon: 'snow', color: 'var(--blue)' },
-  other: { label: 'Other', icon: 'bolt', color: 'var(--text-2)' },
+  walkrun: { label: 'Walking & running', icon: 'run' },
+  cycle: { label: 'Cycling', icon: 'bike' },
+  water: { label: 'Water', icon: 'wave' },
+  cardio: { label: 'Gym cardio', icon: 'heart' },
+  strength: { label: 'Strength', icon: 'dumbbell' },
+  mind: { label: 'Yoga & mobility', icon: 'leaf' },
+  dance: { label: 'Dance', icon: 'music' },
+  combat: { label: 'Combat', icon: 'target' },
+  team: { label: 'Team sports', icon: 'ball' },
+  racquet: { label: 'Racquet sports', icon: 'racquet' },
+  outdoor: { label: 'Outdoors', icon: 'mountain' },
+  winter: { label: 'Snow & ice', icon: 'snow' },
+  other: { label: 'Other', icon: 'bolt' },
 }
 
 const T = (key, label, group, met, extra = {}) => ({ key, label, group, met, fallback: extra.home || (group === 'mind' ? 'mobility' : group === 'strength' ? 'bodyweight' : 'hiit'), ...extra })

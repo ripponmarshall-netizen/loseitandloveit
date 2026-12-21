@@ -488,7 +488,7 @@ export function Glp1Progress({ onEditDose, onSetup }) {
   if (!plan) {
     return (
       <ListSection header="GLP-1 medicine">
-        <ListRow icon="syringe" color="var(--purple)" label="Track a GLP-1 medicine" sub="Doses, injection sites and tailored coaching" onClick={onSetup} />
+        <ListRow icon="syringe" label="Track a GLP-1 medicine" sub="Doses, injection sites and tailored coaching" onClick={onSetup} />
       </ListSection>
     )
   }
@@ -510,19 +510,17 @@ export function Glp1Progress({ onEditDose, onSetup }) {
     >
       <ListRow
         icon="syringe"
-        color="var(--purple)"
         label={`${plan.name} ${formatDose(plan.dose, plan.unit)}`}
         sub={`${FREQUENCY_LABEL[plan.frequency]}${weeks != null ? ` · week ${weeks + 1}` : ''}`}
         value={doseStatusLabel(status)}
         onClick={onSetup}
       />
       {change != null && (
-        <ListRow icon="trend" color="var(--green)" label="Since starting" sub={`Now ${displayWeight(last.weight, units)}`} value={signed(change)} />
+        <ListRow icon="trend" label="Since starting" sub={`Now ${displayWeight(last.weight, units)}`} value={signed(change)} />
       )}
       {status.assumed && doses && (
         <ListRow
           icon="plus"
-          color="var(--indigo)"
           label="Add your first dose"
           sub={`Counting from your start date (${formatShortDate(plan.startedOn)}) until you do`}
           onClick={() => openSheet('dose', { date: plan.startedOn })}

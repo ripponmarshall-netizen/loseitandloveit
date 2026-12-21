@@ -151,8 +151,8 @@ export function AppleImportSheet({ onClose }) {
     rows.push(
       <button key={w.id} type="button" className={`list-row has-icon fit-row${done ? ' done' : ''}${on ? ' on' : ''}`} disabled={done} aria-pressed={on} onClick={() => toggle(w.id)}>
         <span className="fit-check" aria-hidden="true">{(on || done) && <Icon name="check" size={14} strokeWidth={3} />}</span>
-        <span className="row-icon" style={{ '--c': g.color }} aria-hidden="true">
-          <Icon name={g.icon} strokeWidth={2.2} />
+        <span className="row-icon" aria-hidden="true">
+          <Icon name={g.icon} />
         </span>
         <span className="label">
           <span className="ellipsis d-block">{w.name}</span>
@@ -173,13 +173,8 @@ export function AppleImportSheet({ onClose }) {
 
       {phase === 'intro' && (
         <>
-          <div className="fit-hero">
-            <span className="fit-hero-icon" aria-hidden="true"><Icon name="heart" size={28} strokeWidth={2.4} /></span>
-            <div>
-              <div className="headline">Bring in workouts, sleep and steps</div>
-              <p className="small muted mt-1 mb-0">Walks, runs, strength and classes with Apple’s own calories, plus a year of sleep and steps for Mimi.</p>
-            </div>
-          </div>
+          <h3 className="headline">Bring in workouts, sleep and steps</h3>
+          <p className="muted mb-4">Walks, runs, strength and classes with Apple’s own calories, plus a year of sleep and steps for Mimi.</p>
           <ol className="fit-steps">
             <li>Open the <b>Health</b> app and tap your picture, top right.</li>
             <li>Tap <b>Export All Health Data</b>, then <b>Export</b>. It can take a few minutes.</li>
@@ -199,7 +194,7 @@ export function AppleImportSheet({ onClose }) {
       {phase === 'reading' && (
         <div className="fit-reading" role="status">
           <div className="headline">Reading your export…</div>
-          <div className="tile-bar" style={{ '--c': 'var(--pink)' }}>
+          <div className="tile-bar">
             <i style={{ width: `${Math.round(progress.p * 100)}%` }} />
           </div>
           <p className="small muted">{progress.n ? `${progress.n.toLocaleString('en-GB')} workouts found` : 'Looking for workouts'} · {Math.round(progress.p * 100)}%</p>
@@ -212,8 +207,8 @@ export function AppleImportSheet({ onClose }) {
           {days.length > 0 && (
             <div className="list mb-4">
               <label className="list-row has-icon">
-                <span className="row-icon" style={{ '--c': 'var(--indigo)' }} aria-hidden="true">
-                  <Icon name="moon" strokeWidth={2.2} />
+                <span className="row-icon" aria-hidden="true">
+                  <Icon name="moon" />
                 </span>
                 <span className="label">
                   Add sleep and steps
@@ -236,7 +231,7 @@ export function AppleImportSheet({ onClose }) {
             <div className="chips mb-1">
               <button type="button" className={`chip${group === 'all' ? ' tinted' : ''}`} onClick={() => setGroup('all')}>All</button>
               {groups.map((g) => (
-                <button key={g} type="button" className={`chip${group === g ? ' tinted' : ''}`} style={{ '--c': GROUPS[g]?.color }} onClick={() => setGroup(group === g ? 'all' : g)}>
+                <button key={g} type="button" className={`chip${group === g ? ' tinted' : ''}`} onClick={() => setGroup(group === g ? 'all' : g)}>
                   {GROUPS[g]?.label || g}
                 </button>
               ))}

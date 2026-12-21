@@ -84,16 +84,16 @@ function KitStep({ prefs, units, onNext, onBack }) {
     <>
       <p className="muted">What do you have at home? Bodyweight moves are always on the menu.</p>
       <div className="list">
-        <ToggleRow icon="dumbbell" color="var(--orange)" label="Dumbbells" checked={has('dumbbells')} onChange={set('dumbbells')} />
+        <ToggleRow icon="dumbbell" label="Dumbbells" checked={has('dumbbells')} onChange={set('dumbbells')} />
         {has('dumbbells') && (
           <label className="list-row">
             <span className="label">Heaviest pair ({weightUnit(units)})</span>
             <input className="input medium" inputMode="decimal" placeholder="optional" value={max} onChange={(e) => setMax(e.target.value)} aria-label={`Heaviest dumbbell in ${weightUnit(units)}`} />
           </label>
         )}
-        <ToggleRow icon="grid" color="var(--teal)" label={KIT.chair.label} checked={has('chair')} onChange={set('chair')} />
-        <ToggleRow icon="bolt" color="var(--pink)" label={KIT.rope.label} checked={has('rope')} onChange={set('rope')} />
-        <ToggleRow icon="house" color="var(--indigo)" label="Home multi-gym (weight stack)" sub="Pick the stations yours has" checked={gym} onChange={setGym} />
+        <ToggleRow icon="grid" label={KIT.chair.label} checked={has('chair')} onChange={set('chair')} />
+        <ToggleRow icon="bolt" label={KIT.rope.label} checked={has('rope')} onChange={set('rope')} />
+        <ToggleRow icon="house" label="Home multi-gym (weight stack)" sub="Pick the stations yours has" checked={gym} onChange={setGym} />
       </div>
       {gym && (
         <>
@@ -125,8 +125,8 @@ function WeekStep({ prefs, onNext, onBack, busy }) {
       <div className="list-header">How much exercise do you do now?</div>
       <Segmented value={p.level} onChange={set('level')} options={LEVELS} label="Experience" />
       <div className="list mt-4">
-        <MenuRow icon="target" color="var(--brand)" label="Main goal" value={p.goal} options={GOALS} onChange={set('goal')} />
-        <ToggleRow icon="house" color="var(--purple)" label="No jumping" sub="Neighbours below, or knees that object" checked={p.quiet} onChange={set('quiet')} />
+        <MenuRow icon="target" label="Main goal" value={p.goal} options={GOALS} onChange={set('goal')} />
+        <ToggleRow icon="house" label="No jumping" sub="Neighbours below, or knees that object" checked={p.quiet} onChange={set('quiet')} />
       </div>
       <div className="list-header">Anything that hurts or limits you?</div>
       <div className="list">
@@ -229,13 +229,13 @@ function Extras({ workouts, today, c, prefs, onPreset, onLibrary, onSetup }) {
         {GUIDED_PRESETS.map((p) => {
           const items = presetToRun(p, c)
           if (!items.length) return null
-          return <ExRow key={p.id} ex={EXERCISE_BY_ID[items[0].ex]} title={p.name} sub={`${items.length} moves · about ${sessionMinutes(items)} min`} onClick={() => onPreset(p)} />
+          return <ExRow key={p.id} ex={EXERCISE_BY_ID[items[0].ex]} title={p.name} sub={`${items.length} move${items.length === 1 ? '' : 's'} · about ${sessionMinutes(items)} min`} onClick={() => onPreset(p)} />
         })}
       </div>
       <div className="list-header">More</div>
       <div className="list">
-        <ListRow icon="list" color="var(--teal)" label="Exercise library" sub={`How to do every move · ${kitText({ kit: prefs?.kit || [] })}`} onClick={onLibrary} />
-        <ListRow icon="gear" color="var(--text-2)" label="Your setup" sub="Health check, kit, days and limits" onClick={onSetup} />
+        <ListRow icon="list" label="Exercise library" sub={`How to do every move · ${kitText({ kit: prefs?.kit || [] })}`} onClick={onLibrary} />
+        <ListRow icon="gear" label="Your setup" sub="Health check, kit, days and limits" onClick={onSetup} />
       </div>
       <p className="list-footer">Guided sessions a week, last 4 weeks: {perWeek.join(' · ')}.</p>
     </>
@@ -414,10 +414,7 @@ export function BuddyScreen({ onClose }) {
   } else if (!plan) {
     body = (
       <>
-        <div className="buddy-intro">
-          <span className="tile-icon" aria-hidden="true"><Icon name="dumbbell" /></span>
-          <p className="m-0">A 4-week plan for your kit, days and limits. Every move has a moving demo and steps, the session screen times your sets and rests, and the burn comes from what you actually did.</p>
-        </div>
+        <p className="mb-4">A 4-week plan for your kit, days and limits. Every move has a moving demo and steps, the session screen times your sets and rests, and the burn comes from what you actually did.</p>
         {c.notes.map((n) => (
           <div key={n} className="nudge care"><Icon name="info" size={18} /><span>{n}</span></div>
         ))}
@@ -485,9 +482,9 @@ export function BuddyScreen({ onClose }) {
 
         <div className="list mt-4">
           {ai && (
-            <ListRow icon="sparkles" color="var(--purple)" label={busy ? 'Mimi is looking…' : 'Weekly check-in with Mimi'} sub="She reads your logged sessions and adjusts the plan" onClick={busy ? undefined : () => askMimi({ review: true })} />
+            <ListRow icon="sparkles" label={busy ? 'Mimi is looking…' : 'Weekly check-in with Mimi'} sub="She reads your logged sessions and adjusts the plan" onClick={busy ? undefined : () => askMimi({ review: true })} />
           )}
-          <ListRow icon="refresh" color="var(--brand)" label="New plan" sub={ai ? 'Start a fresh 4-week block' : 'Rebuild from your setup'} onClick={() => { setKept(plan); setPlan(null) }} />
+          <ListRow icon="refresh" label="New plan" sub={ai ? 'Start a fresh 4-week block' : 'Rebuild from your setup'} onClick={() => { setKept(plan); setPlan(null) }} />
         </div>
         <Extras workouts={workouts} today={today} c={c} prefs={prefs} onPreset={startPreset} onLibrary={() => openSheet('exerciseLibrary')} onSetup={() => setView('health')} />
       </>
@@ -495,7 +492,7 @@ export function BuddyScreen({ onClose }) {
   }
 
   return (
-    <Screen title={title} eyebrow={view === 'plan' && plan ? `Week ${Math.min(blockWeek(plan, today), plan.weeks)} of ${plan.weeks}` : 'Workout buddy'} onClose={onClose} className="buddy-screen" scrollKey={view}>
+    <Screen title={title} eyebrow={view === 'plan' && plan ? `Week ${Math.min(blockWeek(plan, today), plan.weeks)} of ${plan.weeks}` : title === 'Workout buddy' ? null : 'Workout buddy'} onClose={onClose} className="buddy-screen" scrollKey={view}>
       {body}
     </Screen>
   )

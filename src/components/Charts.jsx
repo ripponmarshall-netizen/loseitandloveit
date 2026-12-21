@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { parseISODate } from '../lib/dates.js'
 
 const W = 340
-const H = 190
-const PAD = { l: 38, r: 10, t: 14, b: 24 }
+const H = 184
+const PAD = { l: 34, r: 4, t: 8, b: 24 }
+const LABEL_R = 34 // room on the right for the target's label, clear of the bars
 
 function niceTicks(min, max, count = 4) {
   const span = max - min || 1
@@ -94,14 +95,14 @@ function useChartCursor(reset) {
  * dots: optional raw values per bucket (e.g. scale weigh-ins under the trend).
  * bars: draw a bar per bucket instead of a line (always from zero; negative
  * values hang below it). barColor(value, i) picks each bar's colour.
+ * over: with a target, only the part of a bar past the target is rust.
  * labelOf(bucket, long) overrides the date labels (e.g. weekdays).
  */
 export function TrendChart({
-  buckets, dots, granularity = 'day', color = 'var(--brand)', color2, target, targetLabel = 'target',
+  buckets, dots, granularity = 'day', color = 'var(--kcal)', target, targetLabel = 'goal',
   format = (v) => Math.round(v), tipFormat, tipNote, unit = '', ariaLabel = 'Trend chart', step = false, zero = false,
-  bars = false, barColor, labelOf,
+  bars = false, barColor, over = false, labelOf,
 }) {
-  const id = useId().replace(/:/g, '')
   const svgRef = useRef()
   const n = buckets.length
   const sig = `${granularity}|${n}|${buckets[0]?.key}|${bars}`
@@ -126,20 +127,21 @@ export function TrendChart({
     const pad = (max - min) * 0.12 || Math.max(1, Math.abs(max) * 0.05)
     if (!fromZero || min < 0) min -= pad
     if (max > 0 || !fromZero) max += pad
-    const plotW = W - PAD.l - PAD.r
+    const right = W - (showTarget ? LABEL_R : PAD.r)
+    const plotW = right - PAD.l
     // Bars sit in slots, so the first and last aren't cut in half by the edges.
     const x = bars ? (i) => PAD.l + ((i + 0.5) / n) * plotW : (i) => PAD.l + (n === 1 ? 0.5 : i / (n - 1)) * plotW
     const y = (v) => PAD.t + (1 - (v - min) / (max - min)) * (H - PAD.t - PAD.b)
     const pts = buckets.map((b, i) => (b.value == null ? null : [x(i), y(b.value), i])).filter(Boolean)
     const line = bars ? '' : step ? stepPath(pts) : smoothPath(pts)
     const area = !bars && pts.length > 1 ? `${line} L${pts[pts.length - 1][0].toFixed(1)},${H - PAD.b} L${pts[0][0].toFixed(1)},${H - PAD.b} Z` : ''
-    const barW = Math.max(2, Math.min(26, (plotW / n) * 0.64))
-    return { min, max, x, y, pts, line, area, ticks: niceTicks(min, max), showTarget, barW }
+    const barW = Math.max(2, Math.min(24, (plotW / n) * 0.68))
+    return { min, max, x, y, pts, line, area, ticks: niceTicks(min, max), showTarget, barW, right }
   }, [buckets, dots, target, step, zero, bars, n])
 
   if (!geo) return <p className="small muted chart-empty">Nothing logged in this period yet.</p>
 
-  const { x, y, pts, line, area, ticks, showTarget, barW } = geo
+  const { x, y, pts, line, area, ticks, showTarget, barW, right } = geo
   const labelIdx = labelOf && n <= 7 ? buckets.map((_, i) => i) : n <= 2 ? [0, n - 1] : [0, Math.round((n - 1) / 2), n - 1]
   const label = (b, long) => (labelOf ? labelOf(b, long) : bucketLabel(b, granularity, long))
 
@@ -171,50 +173,37 @@ export function TrendChart({
         )}
       </div>
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel} {...handlers(pick)}>
-        <defs>
-          <linearGradient id={`line-${id}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor={color} />
-            <stop offset="1" stopColor={color2 || color} />
-          </linearGradient>
-          <linearGradient id={`area-${id}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={color2 || color} stopOpacity="0.22" />
-            <stop offset="1" stopColor={color} stopOpacity="0" />
-          </linearGradient>
-        </defs>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--sep)" strokeWidth={t === 0 && bars ? 1.5 : 1} />
-            <text x={PAD.l - 6} y={y(t) + 3} textAnchor="end">{format(t)}</text>
+            <line x1={PAD.l} x2={right} y1={y(t)} y2={y(t)} stroke="var(--sep)" />
+            <text x={0} y={y(t) + 3.5}>{format(t)}</text>
           </g>
         ))}
         {bars && (
           <g key={sig} className="chart-bars">
-            {buckets.map((b, i) =>
-              b.value == null || b.value === 0 ? null : (
-                <rect
-                  key={b.key}
-                  className={`chart-bar${b.value < 0 ? ' neg' : ''}${hb && hover !== i ? ' dim' : ''}`}
-                  x={x(i) - barW / 2}
-                  width={barW}
-                  y={Math.min(y(b.value), y0)}
-                  height={Math.max(1.5, Math.abs(y(b.value) - y0))}
-                  rx={Math.min(5, barW / 2.5)}
-                  fill={barColor ? barColor(b.value, i) : `url(#line-${id})`}
-                  style={{ '--i': i * stagger }}
-                />
-              ),
-            )}
+            {buckets.map((b, i) => {
+              if (b.value == null || b.value === 0) return null
+              const past = over && target > 0 && b.value > target
+              const top = y(past ? target : b.value)
+              const shape = { x: x(i) - barW / 2, width: barW, rx: Math.min(2, barW / 4) }
+              return (
+                <g key={b.key} className={`chart-bar${b.value < 0 ? ' neg' : ''}${hb && hover !== i ? ' dim' : ''}`} style={{ '--i': i * stagger }}>
+                  <rect {...shape} y={Math.min(top, y0)} height={Math.max(1.5, Math.abs(top - y0))} fill={barColor ? barColor(b.value, i) : color} />
+                  {past && <rect {...shape} y={y(b.value)} height={Math.max(1, top - y(b.value) - 1.5)} fill="var(--over)" />}
+                </g>
+              )
+            })}
           </g>
         )}
         {showTarget && (
           <g>
-            <line x1={PAD.l} x2={W - PAD.r} y1={y(target)} y2={y(target)} stroke="var(--text-2)" strokeDasharray="4 4" strokeOpacity="0.7" />
-            <text x={W - PAD.r} y={y(target) - 5} textAnchor="end" className="chart-target">{targetLabel}</text>
+            <line x1={PAD.l} x2={right} y1={y(target)} y2={y(target)} stroke="var(--text)" strokeDasharray="2 3" />
+            <text x={right + 5} y={y(target) + 3.5} className="chart-target">{targetLabel}</text>
           </g>
         )}
-        {area && <path className="chart-area" d={area} fill={`url(#area-${id})`} />}
+        {area && <path className="chart-area" d={area} fill={color} fillOpacity="0.07" />}
         {dots?.map((v, i) => (v == null ? null : <circle key={`d${i}`} cx={x(i)} cy={y(v)} r={step ? 3.6 : 2.4} className={`chart-dot${step ? ' marked' : ''}`} style={step ? { fill: color } : undefined} />))}
-        {line && <path key={`${granularity}-${n}-${line.length}`} className="draw" pathLength="1" d={line} fill="none" stroke={`url(#line-${id})`} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />}
+        {line && <path key={`${granularity}-${n}-${line.length}`} className="draw" pathLength="1" d={line} fill="none" stroke={color} strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />}
         {!bars && pts.length === 1 && <circle cx={pts[0][0]} cy={pts[0][1]} r="4" fill={color} />}
         {hb && (
           <g className="chart-cursor">
@@ -349,8 +338,7 @@ export function CalendarHeat({ weeks, levels, today, describe }) {
 }
 
 /** Tiny line with no axes, for dashboard and collapsed cards. */
-export function Sparkline({ values, color = 'var(--brand)', width = 96, height = 32, className = '' }) {
-  const id = useId().replace(/:/g, '')
+export function Sparkline({ values, color = 'var(--kcal)', width = 96, height = 32, className = '' }) {
   const vals = values.map((v, i) => [i, v]).filter(([, v]) => v != null)
   if (vals.length < 2) return <span className={`sparkline empty ${className}`} style={{ width, height }} aria-hidden="true" />
   const ys = vals.map(([, v]) => v)
@@ -362,14 +350,8 @@ export function Sparkline({ values, color = 'var(--brand)', width = 96, height =
   const last = pts[pts.length - 1]
   return (
     <svg className={`sparkline ${className}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-      <defs>
-        <linearGradient id={`sp-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={color} stopOpacity="0.25" />
-          <stop offset="1" stopColor={color} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${line} L${last[0]},${height} L${pts[0][0]},${height} Z`} fill={`url(#sp-${id})`} />
-      <path className="draw" pathLength="1" d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={`${line} L${last[0]},${height} L${pts[0][0]},${height} Z`} fill={color} fillOpacity="0.07" />
+      <path className="draw" pathLength="1" d={line} fill="none" stroke={color} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={last[0]} cy={last[1]} r="2.6" fill={color} />
     </svg>
   )

@@ -1,7 +1,7 @@
-// What keeps you going, on the Today screen: the wins strip (streak, the
-// week's dots, weight since start, next milestone), the calorie ring, the
-// weekly calorie balance, the goal-hit cheer and the Sunday recap.
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+// What keeps you going, on the Today screen: this week (streak, its seven
+// days, the calorie balance, weight since start), the goal-hit cheer and the
+// Sunday recap.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../appContext.js'
 import {
   dailyTotals, exerciseAllowance, goalProgress, latestWeighIn, loggingStreak, weekBalance, weekDots, weekRecap,
@@ -10,7 +10,7 @@ import {
 import { addDays, formatShortDate, parseISODate } from '../lib/dates.js'
 import { buildMilestones, milestoneProgress } from '../lib/milestones.js'
 import { milestoneText } from './Milestones.jsx'
-import { CardHeader, Icon, PenguinFace } from './ui.jsx'
+import { CardHeader, Icon } from './ui.jsx'
 
 const fmt = (n) => Math.round(n).toLocaleString('en-GB')
 const NARROW_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'narrow' })
@@ -58,17 +58,44 @@ function targetFor(date, workouts, targets, eatbackPct) {
   return (targets?.calories || 0) + exerciseAllowance(burned, eatbackPct)
 }
 
-// ---------------------------------------------------------------- wins strip
+// ---------------------------------------------------------------- this week
 
-export function WinsCard({ recent }) {
+/**
+ * The week in three lines: the streak with its last seven days, then calories
+ * against the target since Monday, weight since the start, and the next
+ * milestone. On a past day only that week's balance shows.
+ */
+export function ThisWeek({ recent, date }) {
   const { today, series, weights, profile, units, openProgress } = useApp()
+  const balance = useWeekBalance(recent, date)
   const startKg = Number(profile.start_weight_kg)
   const goalKg = Number(profile.goal_weight_kg)
   const newest = latestWeighIn(weights)
   const nowKg = newest ? Number(newest.weight_kg) : undefined
   const ms = useMemo(() => buildMilestones({ startKg, goalKg, series, units }), [startKg, goalKg, series, units])
 
-  if (!recent) return <section className="card wins wins-loading" aria-hidden="true" />
+  if (!recent) return <section className="week week-loading" aria-hidden="true" />
+  const isToday = date === today
+  const unit = weightUnit(units)
+
+  const facts = []
+  if (balance) {
+    const under = balance.kcal >= 0
+    facts.push({ id: 'balance', label: 'Kcal this week', tone: under ? 'good' : 'over', value: fmt(Math.abs(balance.kcal)), unit: under ? 'under' : 'over' })
+  }
+  if (!isToday) {
+    if (!facts.length) return null
+    return (
+      <section className="week" aria-label="Calories that week">
+        <p className="week-row m-0">
+          <span className="week-text">
+            <span className="week-title num">{facts[0].value} kcal {facts[0].unit} target</span>
+            <span className="week-sub">Monday to this day, {balance.days} day{balance.days === 1 ? '' : 's'} logged</span>
+          </span>
+        </p>
+      </section>
+    )
+  }
 
   const streak = loggingStreak(recent.daily, today)
   const rest = new Set(streak.restDays)
@@ -84,40 +111,34 @@ export function WinsCard({ recent }) {
   const sub = !n
     ? 'Log today to start one'
     : streak.todayLogged
-      ? 'Today’s logged ✓'
+      ? 'Today’s logged'
       : yesterdayRest
         ? 'Rest day yesterday. Log today to keep it'
         : `Log today to make it ${n + 1}`
 
-  const chips = []
   if (lostKg != null && Math.abs(weightValue(lostKg, units)) >= 0.1) {
-    const v = weightValue(Math.abs(lostKg), units).toFixed(1)
-    chips.push(lostKg > 0 ? `−${v} ${weightUnit(units)} since start` : `+${v} ${weightUnit(units)} since start`)
+    facts.push({ id: 'lost', label: 'Since start', value: `${lostKg > 0 ? '−' : '+'}${weightValue(Math.abs(lostKg), units).toFixed(1)}`, unit })
   }
   // "0% to goal" on day one reads as a telling-off: it shows from the first 1%.
-  if (goal && !goal.reached && Math.round(goal.fraction * 100) >= 1) chips.push(`${Math.round(goal.fraction * 100)}% to goal`)
-  if (goal?.reached) chips.push('Goal reached 🏆')
-  if (next && next.kind !== 'goal') chips.push(`Next: ${milestoneText(next, units)}`)
-  if (!newest) chips.push('Weigh in to track your progress')
+  if (goal?.reached) facts.push({ id: 'goal', label: 'Goal', value: 'Reached' })
+  else if (next && next.kind !== 'goal') facts.push({ id: 'next', label: 'Next milestone', value: milestoneText(next, units) })
+  else if (goal && Math.round(goal.fraction * 100) >= 1) facts.push({ id: 'goal', label: 'To goal', value: `${Math.round(goal.fraction * 100)}%` })
+  if (!newest) facts.push({ id: 'weigh', label: 'Weight', value: 'Weigh in' })
 
+  const spoken = facts.map((f) => `${f.label}: ${f.value}${f.unit ? ` ${f.unit}` : ''}`).join('. ')
   return (
-    <button
-      type="button"
-      className="card wins rise"
-      style={{ '--i': 0 }}
-      onClick={() => openProgress('awards')}
-      aria-label={`${title}. ${loggedThisWeek} of the last 7 days logged. ${chips.join('. ')}. Open milestones and awards.`}
-    >
-      <div className="wins-top">
-        <span className={`wins-flame${n ? ' lit' : ''}${streak.todayLogged ? ' today' : ''}`} aria-hidden="true">
-          <Icon name="flame" size={22} strokeWidth={2.2} />
-          {n > 0 && <b className="num">{n}</b>}
+    <section className="week">
+      <button
+        type="button"
+        className="week-row"
+        onClick={() => openProgress('awards')}
+        aria-label={`${title}. ${sub}. ${loggedThisWeek} of the last 7 days logged. Open milestones and awards.`}
+      >
+        <span className="week-text">
+          <span className="week-title">{title}</span>
+          <span className="week-sub">{sub}</span>
         </span>
-        <span className="wins-text">
-          <span className="wins-title">{title}</span>
-          <span className="wins-sub">{sub}</span>
-        </span>
-        <span className="wins-dots" aria-hidden="true">
+        <span className="week-dots-row" aria-hidden="true">
           {dots.map((d) => (
             <span key={d.date} className={`wins-dot${d.logged ? ' on' : ''}${d.today ? ' now' : ''}${rest.has(d.date) ? ' rest' : ''}`}>
               <i />
@@ -125,94 +146,49 @@ export function WinsCard({ recent }) {
             </span>
           ))}
         </span>
-      </div>
-      {chips.length > 0 && (
-        <span className="wins-chips" aria-hidden="true">
-          <span className="wins-chip-list">
-            {chips.map((c) => (
-              <span key={c} className="wins-chip num">{c}</span>
-            ))}
-          </span>
-          <Icon name="right" size={16} className="wins-more" />
-        </span>
-      )}
-    </button>
-  )
-}
-
-// ---------------------------------------------------------------- three rings
-
-/**
- * Concentric rings, Apple Activity style. rings: [{ key, value, max, a, b }],
- * outermost first. A ring in `cheer` pulses once (it just closed). `children`
- * sit in the middle (e.g. the percentage a single ring stands for).
- */
-export function RingStack({ rings, size = 128, stroke = 12, gap = 3, cheer = [], children }) {
-  const id = useId().replace(/:/g, '')
-  const [shown, setShown] = useState(() => rings.map(() => 0))
-  const fracs = rings.map((r) => (r.max > 0 ? Math.min(1, Math.max(0, r.value / r.max)) : 0))
-  const fracKey = fracs.map((f) => f.toFixed(3)).join('|')
-  useEffect(() => {
-    const t = requestAnimationFrame(() => setShown(fracs))
-    return () => cancelAnimationFrame(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fracKey])
-  const c = size / 2
-  return (
-    // Drawn at `size`; CSS may scale it down on small phones (the viewBox keeps it sharp).
-    <div className="ring-stack" style={{ '--rs': `${size}px` }}>
-      <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <defs>
-          {rings.map((r) => (
-            <linearGradient key={r.key} id={`rs-${id}-${r.key}`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor={r.a} />
-              <stop offset="1" stopColor={r.b} />
-            </linearGradient>
+      </button>
+      {facts.length > 0 && (
+        <dl className="week-facts m-0" aria-label={spoken}>
+          {facts.slice(0, 3).map((f) => (
+            <div key={f.id}>
+              <dt>{f.label}</dt>
+              <dd className={`num ${f.tone || ''}`}>{f.value}{f.unit && <small> {f.unit}</small>}</dd>
+            </div>
           ))}
-        </defs>
-        {rings.map((r, i) => {
-          const rad = c - stroke / 2 - i * (stroke + gap)
-          const len = 2 * Math.PI * rad
-          const p = shown[i] ?? 0
-          return (
-            <g key={r.key} className={`rs-ring${cheer.includes(r.key) ? ' cheer' : ''}`} style={{ '--glow': r.b }}>
-              <circle cx={c} cy={c} r={rad} fill="none" stroke={r.a} strokeOpacity="0.16" strokeWidth={stroke} />
-              <circle
-                className="ring-arc"
-                cx={c}
-                cy={c}
-                r={rad}
-                fill="none"
-                stroke={`url(#rs-${id}-${r.key})`}
-                strokeWidth={stroke}
-                strokeLinecap="round"
-                strokeDasharray={len}
-                strokeDashoffset={len * (1 - p)}
-                transform={`rotate(-90 ${c} ${c})`}
-                opacity={p > 0 ? 1 : 0}
-              />
-            </g>
-          )
-        })}
-      </svg>
-      {children && <div className="ring-centre">{children}</div>}
-    </div>
+        </dl>
+      )}
+    </section>
   )
 }
+
+/** Calories against the target from Monday to the shown day: { kcal (+ is under), days }, or null. */
+function useWeekBalance(recent, date) {
+  const { targets, profile } = useApp()
+  if (!recent || !targets?.calories || date < recent.from) return null
+  const days = []
+  for (let d = weekStart(date); d <= date; d = addDays(d, 1)) {
+    days.push({ date: d, eaten: recent.daily[d]?.calories || 0, target: targetFor(d, recent.workouts, targets, profile.exercise_eatback_pct) })
+  }
+  const b = weekBalance(days, date)
+  const counted = b.logged + ((recent.daily[date]?.calories || 0) > 0 ? 1 : 0)
+  return counted ? { kcal: b.balance, days: counted } : null
+}
+
+// ---------------------------------------------------------------- goal cheer
 
 const CHEER = {
-  calories: '🎯 Calories on target',
-  protein: '💪 Protein goal hit',
-  water: '💧 Water goal hit',
+  calories: 'Calories on target',
+  protein: 'Protein goal hit',
+  water: 'Water goal hit',
 }
 
 /**
  * Cheer once when a daily goal (calories, protein, water) is hit while you
- * watch: a pulse on its ring or bar and a toast. What's already closed when the day first loads is noted quietly, so
+ * watch, with a toast (the day line pulses for calories). What's already closed when the day first loads is noted quietly, so
  * opening the app never replays old cheers.
- * Returns the keys of the rings pulsing right now.
+ * Returns the keys of the goals being cheered right now.
  */
-export function useRingCheer({ date, active, ready, closed }) {
+export function useGoalCheer({ date, active, ready, closed }) {
   const { toast } = useApp()
   const [cheer, setCheer] = useState([])
   const timer = useRef()
@@ -229,37 +205,11 @@ export function useRingCheer({ date, active, ready, closed }) {
     setCheer(fresh)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setCheer([]), 1600)
-    toast(now.length === 3 ? '🏆 Calories, protein and water all on target. Great day!' : CHEER[fresh[fresh.length - 1]])
+    toast(now.length === 3 ? 'Calories, protein and water all on target' : CHEER[fresh[fresh.length - 1]])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, active, ready, key])
   useEffect(() => () => clearTimeout(timer.current), [])
   return cheer
-}
-
-// ---------------------------------------------------------------- weekly balance
-
-/** "This week: 900 kcal under" for Monday to the shown day. */
-export function WeekBalance({ recent, date }) {
-  const { targets, profile } = useApp()
-  if (!recent || !targets?.calories || date < recent.from) return null
-  const start = weekStart(date)
-  const days = []
-  for (let d = start; d <= date; d = addDays(d, 1)) {
-    days.push({ date: d, eaten: recent.daily[d]?.calories || 0, target: targetFor(d, recent.workouts, targets, profile.exercise_eatback_pct) })
-  }
-  const b = weekBalance(days, date)
-  const counted = b.logged + ((recent.daily[date]?.calories || 0) > 0 ? 1 : 0)
-  if (!counted) return null
-  const under = b.balance >= 0
-  return (
-    <div className={`week-balance${under ? ' under' : ' over'}`}>
-      <Icon name="calendar" size={16} />
-      <span className="grow">
-        This week: <strong className="num">{fmt(Math.abs(b.balance))} kcal {under ? 'under' : 'over'}</strong>
-      </span>
-      <span className="tiny muted num">{counted} day{counted === 1 ? '' : 's'}</span>
-    </div>
-  )
 }
 
 // ---------------------------------------------------------------- Sunday recap
@@ -299,7 +249,7 @@ export function WeekRecapCard({ recent }) {
 
   return (
     <section className="card recap rise" style={{ '--i': 2 }} aria-labelledby="recap-title">
-      <CardHeader id="recap-title" lead={<PenguinFace size={34} />} eyebrow={range} title={isSunday ? 'Your week so far' : 'Last week'}>
+      <CardHeader id="recap-title" eyebrow={range} title={isSunday ? 'Your week so far' : 'Last week'}>
         <button type="button" className="icon-btn quiet" aria-label="Hide this week’s recap" onClick={dismiss}>
           <Icon name="close" />
         </button>
@@ -312,7 +262,7 @@ export function WeekRecapCard({ recent }) {
         <RecapStat label="Workouts" value={r.workouts} />
         <RecapStat label="On target" value={`${r.onTarget} day${r.onTarget === 1 ? '' : 's'}`} />
       </div>
-      {r.bestDay && <p className="small recap-best">⭐ Best day: <strong>{LONG_DAY.format(parseISODate(r.bestDay))}</strong></p>}
+      {r.bestDay && <p className="small recap-best">Best day: <strong>{LONG_DAY.format(parseISODate(r.bestDay))}</strong></p>}
       {mode === 'cloud' && (
         <button type="button" className="btn secondary sm block mt-4" onClick={ask}>
           Ask Mimi for next week’s focus
@@ -332,14 +282,3 @@ function RecapStat({ label, value, sub, good }) {
     </div>
   )
 }
-
-// ---------------------------------------------------------------- sky
-
-/** The tint behind the Today header follows the time of day. */
-export function skyFor(hour) {
-  if (hour >= 5 && hour < 8) return 'dawn'
-  if (hour >= 8 && hour < 17) return 'day'
-  if (hour >= 17 && hour < 20) return 'dusk'
-  return 'night'
-}
-

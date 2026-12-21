@@ -4,7 +4,6 @@ import { BUILTIN_FOODS } from '../data/foods.js'
 import { estimateMeal, photoToBase64, searchFoodDatabases } from '../lib/ai.js'
 import { buildRefs, correctionRefs, dbItemToFood, gramsToServings, isBarcode, isCorrection, rankFoods } from '../lib/foodSearch.js'
 import { formatDayLabel } from '../lib/dates.js'
-import { foodEmoji } from '../lib/foodEmoji.js'
 import { kcalLooksWrong, parseAmount, validServings } from '../lib/calc.js'
 import { MEALS, MEAL_LABEL } from '../lib/meals.js'
 import { CountUp, Icon, Segmented, Sheet, Spinner, Stepper, Switch, Thinking, useSheetClose } from './ui.jsx'
@@ -95,8 +94,7 @@ function useAdd(onDone) {
 /** One food in a list. `badge`: show where it's from (lists that mix sources; elsewhere the section header says it). */
 function FoodRow({ food, onPick, i = 0, badge = false }) {
   return (
-    <button className="list-row entry-row rise" style={{ '--i': Math.min(i, 10) }} onClick={() => onPick(food)}>
-      <span className="entry-emoji" aria-hidden="true">{foodEmoji(food.name)}</span>
+    <button className="list-row rise" style={{ '--i': Math.min(i, 10) }} onClick={() => onPick(food)}>
       <span className="label">
         <span className="ellipsis d-block">{food.name}</span>
         <span className="sub ellipsis">
@@ -173,10 +171,17 @@ function SearchTab({ date, meal, onDone, onAskAi, initialQuery = '', drinks = fa
         ['Jamaican staples & basics', showAll ? BUILTIN_FOODS : BUILTIN_FOODS.slice(0, 20)],
       ]
     }
+    // The same food in the same portion shows once, in the first list that has it.
+    const seen = new Set()
+    const unseen = (list) =>
+      list.filter((f) => {
+        const key = `${f.name}|${f.serving}|${f.calories}`.toLowerCase()
+        return !seen.has(key) && seen.add(key)
+      })
     return [
-      ['My foods', rankFoods(mine, q)],
-      ['Recent', rankFoods(recent, q).slice(0, 6)],
-      ['Jamaican staples & basics', rankFoods(BUILTIN_FOODS, q)],
+      ['My foods', unseen(rankFoods(mine, q))],
+      ['Recent', unseen(rankFoods(recent, q).slice(0, 6))],
+      ['Jamaican staples & basics', unseen(rankFoods(BUILTIN_FOODS, q))],
     ]
   }, [q, recent, mine, showAll, drinks])
   const localCount = sections.reduce((s, [, l]) => s + l.length, 0)
@@ -290,17 +295,17 @@ function SearchTab({ date, meal, onDone, onAskAi, initialQuery = '', drinks = fa
 
 function MacroTiles({ food, n = 1 }) {
   const tiles = [
-    ['kcal', Math.round(food.calories * n), 'var(--kcal)'],
-    ['Protein', `${Math.round(food.protein_g * n)} g`, 'var(--protein)'],
-    ['Carbs', `${Math.round(food.carbs_g * n)} g`, 'var(--carbs)'],
-    ['Fat', `${Math.round(food.fat_g * n)} g`, 'var(--fat)'],
+    ['kcal', Math.round(food.calories * n)],
+    ['Protein', Math.round(food.protein_g * n), 'g'],
+    ['Carbs', Math.round(food.carbs_g * n), 'g'],
+    ['Fat', Math.round(food.fat_g * n), 'g'],
   ]
   return (
-    <div className="grid4">
-      {tiles.map(([l, v, c]) => (
-        <div key={l} className="stat compact" style={{ '--c': c }}>
+    <div className="stats four">
+      {tiles.map(([l, v, unit]) => (
+        <div key={l} className="stat">
           <div className="l">{l}</div>
-          <div className="v num">{v}</div>
+          <div className="v num">{v}{unit && <small> {unit}</small>}</div>
         </div>
       ))}
     </div>
@@ -551,7 +556,7 @@ function AiTab({ date, meal, onDone, initialText = '' }) {
         <div className="photo-wrap">
           <img className="photo-preview" src={photo.preview} alt="Meal" />
           <button className="icon-btn filled on-photo" aria-label="Remove photo" onClick={() => setPhoto(null)}>
-            <Icon name="close" strokeWidth={2.6} />
+            <Icon name="close" strokeWidth={2} />
           </button>
         </div>
       )}

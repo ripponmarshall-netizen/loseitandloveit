@@ -50,15 +50,15 @@ const MimiCtx = createContext({ enabled: false })
 export const useMimi = () => useContext(MimiCtx)
 
 const KIND = {
-  food: { icon: 'fork', color: 'var(--orange)' },
-  protein: { icon: 'fork', color: 'var(--pink)' },
-  water: { icon: 'drop', color: 'var(--cyan)' },
-  move: { icon: 'run', color: 'var(--red)' },
-  weight: { icon: 'scale', color: 'var(--indigo)' },
-  mood: { icon: 'smile', color: 'var(--yellow)' },
-  dose: { icon: 'syringe', color: 'var(--purple)' },
-  praise: { icon: 'heart', color: 'var(--green)' },
-  rest: { icon: 'moon', color: 'var(--indigo)' },
+  food: { icon: 'fork' },
+  protein: { icon: 'fork' },
+  water: { icon: 'drop' },
+  move: { icon: 'run' },
+  weight: { icon: 'scale' },
+  mood: { icon: 'smile' },
+  dose: { icon: 'syringe' },
+  praise: { icon: 'heart' },
+  rest: { icon: 'moon' },
 }
 
 const timeLabel = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true })
@@ -207,7 +207,6 @@ export function MimiProvider({ children }) {
   return <MimiCtx.Provider value={value}>{children}</MimiCtx.Provider>
 }
 
-/** Floating penguin on the Dashboard: opens the Mimi section. A dot means a new check-in. */
 /**
  * When a new check-in lands, Mimi says its headline for a few seconds in a
  * bubble above the Mimi tab, then tucks it away. The tab itself carries the
@@ -274,7 +273,7 @@ export default function MimiCheckin() {
           <div className="mimi-headline">{insight.headline}</div>
         </div>
         <button className="icon-btn" aria-label="Dismiss Mimi’s check-in" onClick={dismiss}>
-          <Icon name="close" size={18} strokeWidth={2.4} />
+          <Icon name="close" size={18} />
         </button>
       </div>
       <div className="mimi-tips">
@@ -282,9 +281,9 @@ export default function MimiCheckin() {
           const k = KIND[t.kind] || KIND.food
           const Tag = actionable(t.kind) ? 'button' : 'div'
           return (
-            <Tag key={i} className="mimi-tip" style={{ '--c': k.color, '--i': i }} onClick={actionable(t.kind) ? () => act(t.kind) : undefined}>
+            <Tag key={i} className="mimi-tip" onClick={actionable(t.kind) ? () => act(t.kind) : undefined}>
               <span className="mimi-tip-icon" aria-hidden="true">
-                <Icon name={k.icon} strokeWidth={2.2} />
+                <Icon name={k.icon} />
               </span>
               <span className="grow">{t.text}</span>
               {Tag === 'button' && <Icon name="right" size={14} className="mimi-chev" />}
