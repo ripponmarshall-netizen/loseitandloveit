@@ -135,7 +135,8 @@ const nth = (sortedDates, n) => (sortedDates.length >= n ? sortedDates[n - 1] : 
 /**
  * Badge list with progress. Inputs are what the Progress screen already has:
  * weights, daily food totals keyed by date, workouts, targets and milestones.
- * Each: { id, title, desc, emoji, color, earned, earnedOn, value, goal }.
+ * `mark` is what the badge shows: a number ({ text, unit }) or a line icon ({ icon }).
+ * Each: { id, title, desc, mark, earned, earnedOn, value, goal }.
  */
 export function computeBadges({ weights = [], daily = {}, workouts = [], targets, milestones = [], startKg, goalKg, currentKg, stepLabel = '5 lb', today = null }) {
   const weighDates = [...new Set(weights.map((w) => w.log_date))].sort()
@@ -157,36 +158,36 @@ export function computeBadges({ weights = [], daily = {}, workouts = [], targets
   const toLose = Number(startKg) - Number(goalKg)
   const halfwayTarget = toLose > 0 ? Number(startKg) - toLose / 2 : null
 
-  const count = (id, title, desc, emoji, color, list, n) => ({
-    id, title, desc, emoji, color, earned: list.length >= n, earnedOn: nth(list, n), value: Math.min(list.length, n), goal: n,
+  const count = (id, title, desc, mark, list, n) => ({
+    id, title, desc, mark, earned: list.length >= n, earnedOn: nth(list, n), value: Math.min(list.length, n), goal: n,
   })
-  const streak = (id, title, desc, emoji, color, n) => ({
-    id, title, desc, emoji, color, earned: best >= n, earnedOn: best >= n ? streakOn(n) : null, value: Math.min(best, n), goal: n,
+  const streak = (id, title, desc, mark, n) => ({
+    id, title, desc, mark, earned: best >= n, earnedOn: best >= n ? streakOn(n) : null, value: Math.min(best, n), goal: n,
   })
-  const weight = (id, title, desc, emoji, color, m) =>
+  const weight = (id, title, desc, mark, m) =>
     m && {
-      id, title, desc, emoji, color, earned: m.reached, earnedOn: m.reachedOn,
+      id, title, desc, mark, earned: m.reached, earnedOn: m.reachedOn,
       value: Math.min(lostKg, m.lostKg), goal: m.lostKg, weightBased: true,
     }
 
   return [
-    count('weigh-1', 'First step', 'Log your first weigh-in', '🌱', 'var(--green)', weighDates, 1),
-    streak('streak-3', 'On a roll', 'Reach a 3-day logging streak', '🔥', 'var(--orange)', 3),
-    weight('step-1', `First ${stepLabel}`, `Trend down ${stepLabel} from your start`, '🎯', 'var(--blue)', firstStep),
-    count('protein-7', 'Protein pro', 'Hit your protein target on 7 days', '💪', 'var(--protein, var(--blue))', proteinDays, 7),
-    streak('streak-7', 'Full week', 'Reach a 7-day logging streak', '📅', 'var(--teal)', 7),
-    count('weigh-10', 'Steady scale', 'Log 10 weigh-ins', '⚖️', 'var(--indigo)', weighDates, 10),
-    count('workout-1', 'Moving', 'Log your first workout', '👟', 'var(--red)', workoutDates, 1),
-    weight('pct-5', '5% lighter', 'The first health milestone', '💚', 'var(--green)', pct5),
-    count('workout-10', 'Ten sessions', 'Log 10 workouts', '🏋️', 'var(--pink)', workoutDates, 10),
-    weight('pct-10', '10% lighter', 'Big health benefits kick in', '💎', 'var(--cyan)', pct10),
+    count('weigh-1', 'First step', 'Log your first weigh-in', { icon: 'leaf' }, weighDates, 1),
+    streak('streak-3', 'On a roll', 'Reach a 3-day logging streak', { text: '3' }, 3),
+    weight('step-1', `First ${stepLabel}`, `Trend down ${stepLabel} from your start`, { text: `−${parseInt(stepLabel, 10)}`, unit: stepLabel.replace(/^[\d\s]+/, '') }, firstStep),
+    count('protein-7', 'Protein pro', 'Hit your protein target on 7 days', { icon: 'target' }, proteinDays, 7),
+    streak('streak-7', 'Full week', 'Reach a 7-day logging streak', { text: '7' }, 7),
+    count('weigh-10', 'Steady scale', 'Log 10 weigh-ins', { icon: 'scale' }, weighDates, 10),
+    count('workout-1', 'Moving', 'Log your first workout', { icon: 'run' }, workoutDates, 1),
+    weight('pct-5', '5% lighter', 'The first health milestone', { text: '5', unit: '%' }, pct5),
+    count('workout-10', 'Ten sessions', 'Log 10 workouts', { icon: 'dumbbell' }, workoutDates, 10),
+    weight('pct-10', '10% lighter', 'Big health benefits kick in', { text: '10', unit: '%' }, pct10),
     halfwayTarget && {
-      id: 'halfway', title: 'Halfway', desc: 'Half the way to your goal', emoji: '🌗', color: 'var(--purple)',
+      id: 'halfway', title: 'Halfway', desc: 'Half the way to your goal', mark: { text: '½' },
       earned: lostKg >= toLose / 2, earnedOn: milestones.length ? reachedOnFromMilestones(milestones, halfwayTarget) : null,
       value: Math.min(lostKg, toLose / 2), goal: toLose / 2, weightBased: true,
     },
-    streak('streak-30', 'Habit made', 'Reach a 30-day logging streak (a rest day a week is fine)', '🏅', 'var(--yellow)', 30),
-    weight('goal', 'Goal reached', 'You made it', '🏆', 'var(--yellow)', goal),
+    streak('streak-30', 'Habit made', 'Reach a 30-day logging streak (a rest day a week is fine)', { text: '30' }, 30),
+    weight('goal', 'Goal reached', 'You made it', { icon: 'flag', top: true }, goal),
   ].filter(Boolean)
 }
 

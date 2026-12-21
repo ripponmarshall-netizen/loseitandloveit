@@ -195,11 +195,10 @@ export function MoodSheet({ date, daily, onClose, initialMood }) {
             role="radio"
             aria-checked={mood === m.v}
             className={`mood-btn${mood === m.v ? ' on' : ''}`}
-            style={{ '--c': m.color }}
             onClick={() => setMood(mood === m.v ? null : m.v)}
           >
-            <span className="mood-emoji" aria-hidden="true">{m.emoji}</span>
-            <span className="caption">{m.label}</span>
+            <Icon name={m.icon} />
+            <span>{m.label}</span>
           </button>
         ))}
       </div>
@@ -221,7 +220,7 @@ export function MoodSheet({ date, daily, onClose, initialMood }) {
               const en = ENERGY.find(([v]) => v === m.energy)?.[1]
               return (
                 <div key={m.id} className="list-row has-icon">
-                  <span className="row-emoji" aria-hidden="true">{mv?.emoji}</span>
+                  <span className="row-icon" aria-hidden="true">{mv && <Icon name={mv.icon} />}</span>
                   <span className="label">
                     {mv?.label}
                     <span className="sub">{[m.logged_at ? formatTime(m.logged_at) : m.legacy ? 'Earlier' : '', en && `Energy: ${en.toLowerCase()}`].filter(Boolean).join(' · ')}</span>
@@ -247,7 +246,6 @@ export function MoodSheet({ date, daily, onClose, initialMood }) {
             key={s.id}
             type="button"
             className={`chip${symptoms.includes(s.id) ? ' tinted' : ''}`}
-            style={{ '--c': s.urgent ? 'var(--red)' : 'var(--indigo)' }}
             aria-pressed={symptoms.includes(s.id)}
             onClick={() => toggle(s.id)}
           >
@@ -256,9 +254,9 @@ export function MoodSheet({ date, daily, onClose, initialMood }) {
         ))}
       </div>
       {urgent && (
-        <div className="card tinted small mt-3" style={{ '--c': 'var(--red)' }} role="alert">
+        <div className="card warn small mt-3" role="alert">
           <strong>Get medical help today.</strong> Severe stomach pain that won’t settle (sometimes spreading to the back), or not being able to keep
-          fluids down, can be serious on a GLP-1 medicine. In an emergency call 110.
+          fluids down, can be serious{onGlp1 ? ' on a GLP-1 medicine' : ''}. In an emergency call 110.
         </div>
       )}
 
@@ -301,14 +299,14 @@ export function WeightSheet({ weight, date: initialDate, initialValue, onClose }
   const [date, setDate] = useState(weight?.log_date || (initialDate && initialDate <= today ? initialDate : today))
   // Blank = now (new weigh-ins today); otherwise the time it was taken.
   const [time, setTime] = useState(weight?.weighed_at ? timeInputValue(weight.weighed_at) : '')
-  const [val, setVal] = useState(
-    weight ? String(r1(weightValue(Number(weight.weight_kg), units))) : initialValue != null ? String(initialValue) : '',
-  )
+  const [shown] = useState(() => (weight ? String(r1(weightValue(Number(weight.weight_kg), units))) : ''))
+  const [val, setVal] = useState(weight ? shown : initialValue != null ? String(initialValue) : '')
   const [note, setNote] = useState(weight?.note || '')
   const [busy, setBusy] = useState(false)
   const [sheetRef, dismiss] = useSheetClose(onClose)
 
-  const kg = inputToKg(val, units)
+  // Untouched, an edited weigh-in keeps its exact weight (the box shows it to 0.1).
+  const kg = editing && val === shown ? Number(weight.weight_kg) : inputToKg(val, units)
   const future = date > today
   const needsTime = !time && date !== today && !(editing && date === weight.log_date)
   // A weigh-in moved to today with no time is stamped now; to another day, 7:00 am.

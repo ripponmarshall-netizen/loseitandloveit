@@ -13,7 +13,7 @@ export function useProfileForm(initial) {
 }
 
 export const EATBACK_OPTIONS = [
-  ['0', 'Off: activity level already includes training', 'Off'],
+  ['0', 'Off: already in your activity', 'Off'],
   ['25', '25% of what I burn', '25%'],
   ['50', '50% of what I burn', '50%'],
   ['100', '100% of what I burn', '100%'],

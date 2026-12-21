@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../appContext.js'
 import { exerciseAllowance, macroBreakdown } from '../lib/calc.js'
 import { formatDayLabel } from '../lib/dates.js'
-import { MEALS, MEAL_COLOR, MEAL_LABEL } from '../lib/meals.js'
+import { MEALS, MEAL_LABEL } from '../lib/meals.js'
 import { useDay } from '../lib/useDay.js'
 import { Icon, MacroBar, Sheet, Spinner } from './ui.jsx'
 
@@ -18,7 +18,7 @@ const MACROS = [
  * to read it in the middle; tap again to go back to the total.
  * parts: [{ key, label, value, color }]
  */
-export function MacroDonut({ parts, size = 150, stroke = 22, center, active, onActive }) {
+export function MacroDonut({ parts, size = 150, stroke = 14, center, active, onActive }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const total = parts.reduce((s, p) => s + p.value, 0)
@@ -41,7 +41,7 @@ export function MacroDonut({ parts, size = 150, stroke = 22, center, active, onA
                 r={r}
                 fill="none"
                 stroke={p.color}
-                strokeWidth={active === p.key ? stroke + 6 : stroke}
+                strokeWidth={active === p.key ? stroke + 4 : stroke}
                 strokeDasharray={`${Math.max(0.5, len - gap)} ${c}`}
                 strokeDashoffset={-offset}
                 transform={`rotate(-90 ${size / 2} ${size / 2})`}
@@ -145,7 +145,6 @@ export function MealBreakdownSheet({ date, meal = 'all', onClose, onEdit }) {
               key={id}
               type="button"
               className={`chip${which === id ? ' tinted' : ''}`}
-              style={{ '--c': id === 'all' ? 'var(--tint)' : MEAL_COLOR[id] }}
               aria-pressed={which === id}
               onClick={() => setWhich(id)}
             >

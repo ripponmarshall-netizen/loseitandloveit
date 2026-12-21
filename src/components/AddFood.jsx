@@ -4,8 +4,7 @@ import { BUILTIN_FOODS } from '../data/foods.js'
 import { estimateMeal, photoToBase64, searchFoodDatabases } from '../lib/ai.js'
 import { buildRefs, correctionRefs, dbItemToFood, gramsToServings, isBarcode, isCorrection, rankFoods } from '../lib/foodSearch.js'
 import { formatDayLabel } from '../lib/dates.js'
-import { foodEmoji } from '../lib/foodEmoji.js'
-import { kcalLooksWrong, validServings } from '../lib/calc.js'
+import { kcalLooksWrong, parseAmount, validServings } from '../lib/calc.js'
 import { MEALS, MEAL_LABEL } from '../lib/meals.js'
 import { CountUp, Icon, Segmented, Sheet, Spinner, Stepper, Switch, Thinking, useSheetClose } from './ui.jsx'
 
@@ -95,8 +94,7 @@ function useAdd(onDone) {
 /** One food in a list. `badge`: show where it's from (lists that mix sources; elsewhere the section header says it). */
 function FoodRow({ food, onPick, i = 0, badge = false }) {
   return (
-    <button className="list-row entry-row rise" style={{ '--i': Math.min(i, 10) }} onClick={() => onPick(food)}>
-      <span className="entry-emoji" aria-hidden="true">{foodEmoji(food.name)}</span>
+    <button className="list-row rise" style={{ '--i': Math.min(i, 10) }} onClick={() => onPick(food)}>
       <span className="label">
         <span className="ellipsis d-block">{food.name}</span>
         <span className="sub ellipsis">
@@ -173,10 +171,17 @@ function SearchTab({ date, meal, onDone, onAskAi, initialQuery = '', drinks = fa
         ['Jamaican staples & basics', showAll ? BUILTIN_FOODS : BUILTIN_FOODS.slice(0, 20)],
       ]
     }
+    // The same food in the same portion shows once, in the first list that has it.
+    const seen = new Set()
+    const unseen = (list) =>
+      list.filter((f) => {
+        const key = `${f.name}|${f.serving}|${f.calories}`.toLowerCase()
+        return !seen.has(key) && seen.add(key)
+      })
     return [
-      ['My foods', rankFoods(mine, q)],
-      ['Recent', rankFoods(recent, q).slice(0, 6)],
-      ['Jamaican staples & basics', rankFoods(BUILTIN_FOODS, q)],
+      ['My foods', unseen(rankFoods(mine, q))],
+      ['Recent', unseen(rankFoods(recent, q).slice(0, 6))],
+      ['Jamaican staples & basics', unseen(rankFoods(BUILTIN_FOODS, q))],
     ]
   }, [q, recent, mine, showAll, drinks])
   const localCount = sections.reduce((s, [, l]) => s + l.length, 0)
@@ -185,10 +190,14 @@ function SearchTab({ date, meal, onDone, onAskAi, initialQuery = '', drinks = fa
   // left (not on every keystroke): what the food list should add next.
   const typed = q.trim()
   const miss = useRef(null)
-  miss.current = typed.length >= 3 && !isBarcode(typed) && localCount === 0 && !online.loading ? typed : null
+  const noted = useRef(null)
+  miss.current = typed.length >= 3 && typed !== noted.current && !isBarcode(typed) && localCount === 0 && !online.loading ? typed : null
   useEffect(() => () => miss.current && store.logFoodFeedback({ kind: 'search_miss', query: miss.current }).catch(() => {}), [store])
   const pickOnline = (f) => {
-    if (miss.current) store.logFoodFeedback({ kind: 'search_miss', query: miss.current, picked: f.name }).catch(() => {})
+    if (miss.current) {
+      store.logFoodFeedback({ kind: 'search_miss', query: miss.current, picked: f.name }).catch(() => {})
+      noted.current = miss.current // so closing the sheet doesn't count the same search twice
+    }
     setPicked(f)
   }
 
@@ -286,17 +295,17 @@ function SearchTab({ date, meal, onDone, onAskAi, initialQuery = '', drinks = fa
 
 function MacroTiles({ food, n = 1 }) {
   const tiles = [
-    ['kcal', Math.round(food.calories * n), 'var(--kcal)'],
-    ['Protein', `${Math.round(food.protein_g * n)} g`, 'var(--protein)'],
-    ['Carbs', `${Math.round(food.carbs_g * n)} g`, 'var(--carbs)'],
-    ['Fat', `${Math.round(food.fat_g * n)} g`, 'var(--fat)'],
+    ['kcal', Math.round(food.calories * n)],
+    ['Protein', Math.round(food.protein_g * n), 'g'],
+    ['Carbs', Math.round(food.carbs_g * n), 'g'],
+    ['Fat', Math.round(food.fat_g * n), 'g'],
   ]
   return (
-    <div className="grid4">
-      {tiles.map(([l, v, c]) => (
-        <div key={l} className="stat compact" style={{ '--c': c }}>
+    <div className="stats four">
+      {tiles.map(([l, v, unit]) => (
+        <div key={l} className="stat">
           <div className="l">{l}</div>
-          <div className="v num">{v}</div>
+          <div className="v num">{v}{unit && <small> {unit}</small>}</div>
         </div>
       ))}
     </div>
@@ -494,7 +503,7 @@ function AiTab({ date, meal, onDone, initialText = '' }) {
 
   const update = (key, k, v) => setResult((r) => ({ ...r, items: r.items.map((it) => (it.key === key ? { ...it, [k]: v } : it)) }))
   const chosen = result?.items.filter((it) => it.on) || []
-  const chosenKcal = chosen.reduce((s, it) => s + (Number(it.calories) || 0), 0)
+  const chosenKcal = Math.round(chosen.reduce((s, it) => s + parseAmount(it.calories), 0))
 
   function submit() {
     const entries = chosen.map((it) => ({
@@ -503,10 +512,10 @@ function AiTab({ date, meal, onDone, initialText = '' }) {
       name: it.name,
       serving: it.serving,
       servings: 1,
-      calories: Number(it.calories) || 0,
-      protein_g: Number(it.protein_g) || 0,
-      carbs_g: Number(it.carbs_g) || 0,
-      fat_g: Number(it.fat_g) || 0,
+      calories: parseAmount(it.calories),
+      protein_g: parseAmount(it.protein_g),
+      carbs_g: parseAmount(it.carbs_g),
+      fat_g: parseAmount(it.fat_g),
       source: 'ai',
     }))
     chosen.forEach((it, i) => {
@@ -547,7 +556,7 @@ function AiTab({ date, meal, onDone, initialText = '' }) {
         <div className="photo-wrap">
           <img className="photo-preview" src={photo.preview} alt="Meal" />
           <button className="icon-btn filled on-photo" aria-label="Remove photo" onClick={() => setPhoto(null)}>
-            <Icon name="close" strokeWidth={2.6} />
+            <Icon name="close" strokeWidth={2} />
           </button>
         </div>
       )}
@@ -635,10 +644,10 @@ function QuickTab({ date, meal, onDone }) {
       name: f.name.trim() || 'Quick add',
       serving: f.serving.trim() || null,
       servings: 1,
-      calories: Number(f.calories) || 0,
-      protein_g: Number(f.protein_g) || 0,
-      carbs_g: Number(f.carbs_g) || 0,
-      fat_g: Number(f.fat_g) || 0,
+      calories: parseAmount(f.calories),
+      protein_g: parseAmount(f.protein_g),
+      carbs_g: parseAmount(f.carbs_g),
+      fat_g: parseAmount(f.fat_g),
       source: 'quick',
     }
     if (kcalLooksWrong(entry) && !window.confirm(`${Math.round(entry.calories).toLocaleString('en-GB')} kcal in one item. Is that right?`)) return
@@ -672,7 +681,7 @@ function QuickTab({ date, meal, onDone }) {
           <Switch checked={saveToMine} onChange={setSaveToMine} label="Save to My foods" />
         </label>
       </div>
-      <button className="btn block" disabled={busy || !f.calories}>
+      <button className="btn block" disabled={busy || !(parseAmount(f.calories) > 0)}>
         Add to {MEAL_LABEL[meal]}
       </button>
     </form>

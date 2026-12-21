@@ -129,9 +129,9 @@ export default function Settings() {
     e.target.value = ''
     if (!file) return
     try {
-      const data = JSON.parse(await file.text())
+      const data = await file.text().then(JSON.parse).catch(() => null)
       // Backups keep the app's first id, so files made before the rename still import.
-      if (data.app !== 'loseitandloveit') throw new Error('That file is not a Mimi backup.')
+      if (data?.app !== 'loseitandloveit') throw new Error('That file is not a Mimi backup.')
       if (!window.confirm(`Import ${data.entries?.length || 0} food entries and ${data.weights?.length || 0} weigh-ins? Anything already in your log is skipped, so importing the same file twice is safe.`)) return
       await store.importAll(data)
       const p = await store.getProfile()
@@ -164,11 +164,11 @@ export default function Settings() {
       <PageHeader eyebrow="Plan, data and account" title="Settings" />
 
       {/* Profile header */}
-      <div className="list profile-card">
+      <div className="profile-card">
         <button className="avatar-btn" onClick={() => setSheet('photo')} aria-label={profile.avatar ? 'Change profile photo' : 'Add a profile photo'}>
           <Avatar profile={profile} name={name} size={60} />
           <span className="avatar-badge" aria-hidden="true">
-            <Icon name="camera" strokeWidth={2.4} />
+            <Icon name="camera" />
           </span>
         </button>
         <button className="profile-card-btn" onClick={() => setSheet('body')}>
@@ -185,35 +185,32 @@ export default function Settings() {
       </div>
 
       <ListSection header="Plan" footer="Your calorie target updates as your weight changes.">
-        <ListRow icon="target" color="var(--kcal)" label="Daily target" value={targets ? `${targets.calories.toLocaleString('en-GB')} kcal` : '—'} onClick={() => setSheet('plan')} />
-        <ListRow icon="trend" color="var(--teal)" label="Goal weight" value={displayWeight(Number(profile.goal_weight_kg), units)} onClick={() => setSheet('plan')} />
+        <ListRow icon="target" label="Daily target" value={targets ? `${targets.calories.toLocaleString('en-GB')} kcal` : '—'} onClick={() => setSheet('plan')} />
+        <ListRow icon="trend" label="Goal weight" value={displayWeight(Number(profile.goal_weight_kg), units)} onClick={() => setSheet('plan')} />
         <ListRow
           icon="clock"
-          color="var(--cyan)"
           label="Pace"
           value={units === 'imperial' ? `${Math.round(pace * 2.2046 * 2) / 2} lb/wk` : `${pace} kg/wk`}
           onClick={() => setSheet('plan')}
         />
-        <ListRow icon="run" color="var(--orange)" label="Activity" value={ACTIVITY[profile.activity_level]?.label} onClick={() => setSheet('plan')} />
+        <ListRow icon="run" label="Activity" value={ACTIVITY[profile.activity_level]?.label} onClick={() => setSheet('plan')} />
       </ListSection>
 
       <ListSection header="Body">
         <ListRow
           icon="person"
-          color="var(--blue)"
           label="Personal details"
           sub={[profile.sex === 'female' ? 'Female' : 'Male', ageFromBirthYear(profile.birth_year), heightLabel(profile.height_cm, units)].filter(Boolean).join(' · ')}
           onClick={() => setSheet('body')}
         />
         <ListRow
           icon="scale"
-          color="var(--indigo)"
           label="Current weight"
           sub={latestWeighIn ? (latestWeighIn.log_date === today ? 'Weighed today' : `Weighed ${formatShortDate(latestWeighIn.log_date)}`) : 'From your weigh-ins'}
           value={weightKg ? displayWeight(weightKg, units) : '—'}
           onClick={() => openSheet('weight')}
         />
-        <ListRow icon="ruler" color="var(--purple)" label="Units">
+        <ListRow icon="ruler" label="Units">
           <div className="row-control">
             <Segmented label="Units" value={units} onChange={(u) => saveField({ units: u }, 'Units updated')} options={[['imperial', 'lb · ft'], ['metric', 'kg · cm']]} />
           </div>
@@ -223,7 +220,6 @@ export default function Settings() {
       <ListSection header="Health" footer="Conditions a doctor has diagnosed. They adjust your targets and how Mimi coaches you.">
         <ListRow
           icon="heart"
-          color="var(--pink)"
           label="Health conditions"
           value={cleanConditions(profile.conditions, profile.sex).map((c) => CONDITIONS[c].short).join(', ') || 'None'}
           onClick={() => setSheet('health')}
@@ -236,7 +232,6 @@ export default function Settings() {
       >
         <ListRow
           icon="syringe"
-          color="var(--purple)"
           label={plan ? plan.name : 'Track a GLP-1 medicine'}
           sub={plan ? `${formatDose(plan.dose, plan.unit)} · ${FREQUENCY_LABEL[plan.frequency]}` : 'Off'}
           onClick={() => openSheet('medication')}
@@ -246,7 +241,6 @@ export default function Settings() {
       <ListSection header="Tracking" footer="Late nights: food eaten before your day starts counts toward the day before. Water goal ≈ 30 ml per kg; drink more in the heat and when you’re active.">
         <MenuRow
           icon="moon"
-          color="var(--indigo)"
           label="Day starts at"
           value={String(profile.day_start_hour ?? 0)}
           options={DAY_START_OPTIONS}
@@ -254,7 +248,6 @@ export default function Settings() {
         />
         <MenuRow
           icon="flame"
-          color="var(--red)"
           label="Exercise calories"
           sub="Add workouts to that day’s food target"
           value={String(profile.exercise_eatback_pct ?? 0)}
@@ -263,14 +256,12 @@ export default function Settings() {
         />
         <ListRow
           icon="heart"
-          color="var(--pink)"
           label="Apple Health"
           sub="Import workouts, sleep and steps"
           onClick={() => openSheet('appleImport')}
         />
         <MenuRow
           icon="drop"
-          color="var(--cyan)"
           label="Water goal"
           value={profile.water_target_ml ? String(profile.water_target_ml) : ''}
           options={WATER_OPTIONS}
@@ -286,11 +277,11 @@ export default function Settings() {
             : 'Online databases need an account (they are searched through the server).'
         }
       >
-        <ListRow icon="leaf" color="var(--green)" label="Jamaican list" sub={`${BUILTIN_FOODS.length} built-in foods plus your saved foods`} value="Always on" />
-        <ToggleRow icon="db" color="var(--indigo)" label="USDA FoodData Central" sub="Generic foods and dishes" checked={prefs.usda} onChange={(v) => setPrefs({ usda: v })} />
-        <ToggleRow icon="barcode" color="var(--orange)" label="Open Food Facts" sub="Packaged products and barcodes" checked={prefs.off} onChange={(v) => setPrefs({ off: v })} />
-        <ToggleRow icon="sparkles" color="var(--purple)" label="AI checks databases" sub="Estimates look foods up first" checked={prefs.aiChecks} onChange={(v) => setPrefs({ aiChecks: v })} />
-        <ListRow icon="search" color="var(--teal)" label="Foods the app is missing" sub="Searches that found nothing, and AI estimates you corrected" onClick={() => setSheet('gaps')} />
+        <ListRow icon="leaf" label="Jamaican list" sub={`${BUILTIN_FOODS.length} built-in foods plus your saved foods`} value="Always on" />
+        <ToggleRow icon="db" label="USDA FoodData Central" sub="Generic foods and dishes" checked={prefs.usda} onChange={(v) => setPrefs({ usda: v })} />
+        <ToggleRow icon="barcode" label="Open Food Facts" sub="Packaged products and barcodes" checked={prefs.off} onChange={(v) => setPrefs({ off: v })} />
+        <ToggleRow icon="sparkles" label="AI checks databases" sub="Estimates look foods up first" checked={prefs.aiChecks} onChange={(v) => setPrefs({ aiChecks: v })} />
+        <ListRow icon="search" label="Foods the app is missing" sub="Searches that found nothing, and AI estimates you corrected" onClick={() => setSheet('gaps')} />
       </ListSection>
 
       {mode === 'cloud' && (
@@ -300,17 +291,15 @@ export default function Settings() {
         >
           <MenuRow
             icon="sparkles"
-            color="var(--purple)"
             label="Mimi’s check-ins"
             sub="Tips from your log while the app is open"
             value={String(prefs.checkinHours ?? 3)}
             options={[['2', 'Every 2 hours', 'Every 2 h'], ['3', 'Every 3 hours', 'Every 3 h'], ['0', 'Off']]}
             onChange={(v) => setPrefs({ checkinHours: Number(v) })}
           />
-          <ListRow icon="note" color="var(--teal)" label="Notes for Mimi" sub={profile.coach_notes ? profile.coach_notes.slice(0, 60) : 'Routine, training, injuries, likes'} onClick={() => setSheet('notes')} />
+          <ListRow icon="note" label="Notes for Mimi" sub={profile.coach_notes ? profile.coach_notes.slice(0, 60) : 'Routine, training, injuries, likes'} onClick={() => setSheet('notes')} />
           <ListRow
             icon="chat"
-            color="var(--blue)"
             label="AI usage today"
             value={usage ? `${usage.requests} req · ${Math.round((Number(usage.input_tokens) + Number(usage.output_tokens)) / 1000)}k tokens` : 'None yet'}
             chevron={false}
@@ -319,7 +308,7 @@ export default function Settings() {
       )}
       {mode !== 'cloud' && (
         <ListSection header="Mimi · your coach">
-          <ListRow icon="note" color="var(--teal)" label="Notes for Mimi" sub="Used when you have an account" onClick={() => setSheet('notes')} />
+          <ListRow icon="note" label="Notes for Mimi" sub="Used when you have an account" onClick={() => setSheet('notes')} />
         </ListSection>
       )}
 
@@ -330,7 +319,7 @@ export default function Settings() {
           </div>
         </div>
         {isChristmasSeason() && (
-          <ToggleRow icon="snow" color="var(--red)" label="Christmas touches" sub="Snow and Mimi’s Santa hat, until 6 January" checked={prefs.christmas !== false} onChange={(v) => setPrefs({ christmas: v })} />
+          <ToggleRow icon="snow" label="Christmas touches" sub="Snow and Mimi’s Santa hat, until 6 January" checked={prefs.christmas !== false} onChange={(v) => setPrefs({ christmas: v })} />
         )}
       </ListSection>
 
@@ -338,7 +327,6 @@ export default function Settings() {
         <ListSection header="Sync" footer="Everything you log is saved on this phone first, then sent to your account. With no signal the app keeps working and catches up later.">
           <ListRow
             icon={sync.offline ? 'cloudOff' : sync.syncing ? 'refresh' : 'cloud'}
-            color={sync.offline ? 'var(--orange)' : 'var(--blue)'}
             label={sync.syncing ? 'Syncing…' : sync.offline ? 'Offline' : sync.pending ? 'Waiting to sync' : 'Up to date'}
             sub={syncDetail(sync)}
             value="Sync now"
@@ -348,22 +336,22 @@ export default function Settings() {
         </ListSection>
       )}
 
-      <ListSection header="Your data" footer={mode === 'local' ? 'Local mode: if iOS clears website data, it’s gone. Export regularly or create an account.' : 'Imports add entries; they don’t merge.'}>
-        <ListRow icon="download" color="var(--blue)" label="Export backup (JSON)" onClick={exportJson} />
-        <ListRow icon="table" color="var(--green)" label="Export food log (CSV)" onClick={exportCsv} />
-        <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importJson} />
-        <ListRow icon="share" color="var(--orange)" label="Import backup" onClick={() => importRef.current.click()} />
-        {mode === 'local' && <ListRow icon="trash" color="var(--red)" label="Delete all data on this device" className="destructive" onClick={wipeLocal} />}
+      <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={importJson} />
+      <ListSection header="Your data" footer={mode === 'local' ? 'Local mode: if iOS clears website data, it’s gone. Export regularly or create an account.' : 'Importing adds what’s missing. Anything already in your log is skipped.'}>
+        <ListRow icon="download" label="Export backup (JSON)" onClick={exportJson} />
+        <ListRow icon="table" label="Export food log (CSV)" onClick={exportCsv} />
+        <ListRow icon="share" label="Import backup" onClick={() => importRef.current.click()} />
+        {mode === 'local' && <ListRow icon="trash" label="Delete all data on this device" className="destructive" onClick={wipeLocal} />}
       </ListSection>
 
       <ListSection header="Account">
-        {mode === 'cloud' && <ListRow icon="lock" color="var(--text-2)" label="Change password" onClick={() => setSheet('password')} />}
-        <ListRow icon="logout" color="var(--red)" label={mode === 'cloud' ? 'Sign out' : 'Leave local mode'} className="destructive" chevron={false} onClick={signOut} />
+        {mode === 'cloud' && <ListRow icon="lock" label="Change password" onClick={() => setSheet('password')} />}
+        <ListRow icon="logout" label={mode === 'cloud' ? 'Sign out' : 'Leave local mode'} className="destructive" chevron={false} onClick={signOut} />
       </ListSection>
 
       <ListSection header="About" footer="Estimates, not medical advice. Talk to your doctor before big diet changes, especially with diabetes, blood pressure medication or pregnancy.">
-        <ListRow icon="phone" color="var(--text-2)" label="Install on iPhone" sub="Safari → Share → Add to Home Screen" />
-        <ListRow icon="info" color="var(--text-2)" label="Version" value={APP_VERSION} chevron={false} />
+        <ListRow icon="phone" label="Install on iPhone" sub="Safari → Share → Add to Home Screen" />
+        <ListRow icon="info" label="Version" value={APP_VERSION} chevron={false} />
       </ListSection>
 
       {sheet === 'plan' && (

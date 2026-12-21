@@ -5,25 +5,25 @@ import { buildCoachContext } from '../lib/coachContext.js'
 import { buildRefs, correctionRefs } from '../lib/foodSearch.js'
 import { BUILTIN_FOODS } from '../data/foods.js'
 import { glp1Plan } from '../lib/glp1.js'
-import { Avatar, Icon, MiniMarkdown, PageHeader, Penguin, PenguinFace, Spinner, Thinking } from './ui.jsx'
+import { Icon, MiniMarkdown, PageHeader, Penguin, PenguinFace, Spinner, Thinking } from './ui.jsx'
 import MimiCheckin, { useMimi } from './MimiCheckin.jsx'
 
 const GLP1_PROMPTS = [
-  ['What should I eat on dose day?', 'var(--purple)'],
-  ['Help me with nausea', 'var(--green)'],
-  ['Am I eating enough protein?', 'var(--pink)'],
-  ['Exercise plan to keep muscle on my GLP-1', 'var(--orange)'],
-  ['Review my last 7 days', 'var(--blue)'],
-  ['Small high-protein Jamaican meals', 'var(--teal)'],
+  'What should I eat on dose day?',
+  'Help me with nausea',
+  'Am I eating enough protein?',
+  'Exercise plan to keep muscle on my GLP-1',
+  'Review my last 7 days',
+  'Small high-protein Jamaican meals',
 ]
 
 const PROMPTS = [
-  ['Review my last 7 days', 'var(--blue)'],
-  ['What should I eat for the rest of today?', 'var(--green)'],
-  ['Plan my meals for a busy day', 'var(--orange)'],
-  ["Why isn't my weight moving?", 'var(--purple)'],
-  ['Healthier cookshop order?', 'var(--pink)'],
-  ['Give me 3 high-protein Jamaican breakfasts', 'var(--teal)'],
+  'Review my last 7 days',
+  'What should I eat for the rest of today?',
+  'Plan my meals for a busy day',
+  "Why isn't my weight moving?",
+  'Healthier cookshop order?',
+  'Give me 3 high-protein Jamaican breakfasts',
 ]
 
 export default function Coach({ active = true }) {
@@ -230,7 +230,6 @@ export default function Coach({ active = true }) {
             ) : (
               <div key={m.id} className="bubble-row mine">
                 <div className="bubble user">{m.content}</div>
-                {messages[i + 1]?.role !== 'user' ? <Avatar profile={app.profile} size={28} className="bubble-face" /> : <span className="bubble-face" />}
               </div>
             ),
           )}
@@ -257,8 +256,8 @@ export default function Coach({ active = true }) {
 
       {!busy && (
         <div className="chips prompt-chips">
-          {(onGlp1 ? GLP1_PROMPTS : PROMPTS).map(([p, c]) => (
-            <button key={p} className="chip tinted" style={{ '--c': c }} onClick={() => send(p)}>
+          {(onGlp1 ? GLP1_PROMPTS : PROMPTS).map((p) => (
+            <button key={p} className="chip" onClick={() => send(p)}>
               {p}
             </button>
           ))}
@@ -289,7 +288,7 @@ export default function Coach({ active = true }) {
               }}
             />
             <button className="send-btn" disabled={busy || !input.trim()} aria-label="Send">
-              {busy ? <Spinner /> : <Icon name="up" strokeWidth={2.6} />}
+              {busy ? <Spinner /> : <Icon name="up" strokeWidth={2} />}
             </button>
           </div>
         </form>

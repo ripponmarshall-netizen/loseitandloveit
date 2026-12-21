@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
+import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './styles.css'
 import { SPRINGS, springEasing } from './lib/spring.js'
 
@@ -15,7 +16,9 @@ if (window.CSS?.supports?.('transition-timing-function', 'linear(0, 1)')) {
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 )
 

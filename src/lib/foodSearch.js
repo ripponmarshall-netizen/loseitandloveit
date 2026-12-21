@@ -1,6 +1,8 @@
 // Pure helpers for food search: local ranking, turning database results
 // (per 100 g) into loggable foods, and the reference list sent to the AI.
 
+import { parseNum } from './calc.js'
+
 const r1 = (n) => Math.round(n * 10) / 10
 
 export const words = (s) =>
@@ -57,7 +59,7 @@ export function dbItemToFood(item) {
 
 /** Grams eaten -> number of servings, for foods with a known serving weight. */
 export function gramsToServings(grams, servingG) {
-  const g = Number(grams)
+  const g = parseNum(grams)
   if (!g || !servingG) return 0
   return Math.round((g / servingG) * 100) / 100
 }

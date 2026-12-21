@@ -29,6 +29,7 @@ const serviceWorker = () => ({
 // https://<user>.github.io/loseitandloveit/ or any other sub-path.
 export default defineConfig({
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) },
   plugins: [react(), splash(), serviceWorker()],
   build: { target: 'es2020', chunkSizeWarningLimit: 700 },
 })

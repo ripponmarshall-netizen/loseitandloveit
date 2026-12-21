@@ -767,3 +767,15 @@ test('loads: steps, snapping and display follow the units', () => {
   assert.equal(formatLoad(0, 'metric'), '')
   assert.equal(roundLoad(0, 'db', 'metric'), 0)
 })
+
+test('typed numbers: thousands and decimal commas both read correctly', async () => {
+  const { parseNum, parseAmount } = await import('../src/lib/calc.js')
+  assert.equal(parseNum('1,200'), 1200)
+  assert.equal(parseNum('1,234.5'), 1234.5)
+  assert.equal(parseNum('1,5'), 1.5)
+  assert.equal(parseNum(' 12.5 '), 12.5)
+  assert.ok(Number.isNaN(parseNum('')))
+  assert.ok(Number.isNaN(parseNum('abc')))
+  assert.equal(parseAmount('-5'), 0)
+  assert.equal(parseAmount('abc'), 0)
+})

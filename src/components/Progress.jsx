@@ -13,7 +13,7 @@ import { Glp1Progress } from './Glp1.jsx'
 import { useWaterTarget, weightDelta } from './Checkin.jsx'
 import { addDays, formatEta, formatShortDate, formatTime, formatTimeUntil, lastNDates } from '../lib/dates.js'
 import { CalendarHeat, Sparkline, StackedBars, TrendChart } from './Charts.jsx'
-import { CardHeader, Chevron, CountUp, Icon, PageHeader, PenguinFace, Segmented } from './ui.jsx'
+import { CardHeader, Chevron, CountUp, Icon, PageHeader, Segmented } from './ui.jsx'
 import { MEAL_COLOR, MEAL_LABEL } from '../lib/meals.js'
 import { requestGoalEstimate } from '../lib/ai.js'
 import { buildGoalContext, cleanGoalEstimate, goalEstimateDue, goalFingerprint } from '../lib/goalEstimate.js'
@@ -228,10 +228,10 @@ export default function Progress() {
 
   return (
     <div>
-      <PageHeader eyebrow="Trends and stats" title="Progress" />
+      <PageHeader title="Progress" />
 
       <div className="progress-tabs">
-        <Segmented label="Progress section" value={view} onChange={setView} options={VIEWS} />
+        <Segmented tabs label="Progress section" value={view} onChange={setView} options={VIEWS} />
       </div>
 
       <div key={view} className="view-swap" data-dir={viewDir || undefined}>
@@ -260,9 +260,9 @@ export default function Progress() {
       {view === 'food' && (
       <>
       <div className="stats">
-        <Stat label="7-day avg" color="var(--orange)" value={avgWeek ? <CountUp value={avgWeek} /> : loaded.food ? '—' : '…'} sub={avgWeek ? 'kcal a day' : loaded.food ? 'no full days' : 'loading'} />
-        <Stat label="Target" color="var(--kcal)" value={targets ? <CountUp value={targets.calories} /> : '—'} sub="kcal a day" />
-        <Stat label="Maintenance" color="var(--blue)" value={adaptive ? <CountUp value={adaptive.tdee} /> : targets?.tdee ? <CountUp value={targets.tdee} /> : '—'} sub={adaptive ? 'measured' : 'formula'} />
+        <Stat label="7-day avg" value={avgWeek ? <CountUp value={avgWeek} /> : loaded.food ? '—' : '…'} sub={avgWeek ? 'kcal a day' : loaded.food ? 'no full days' : 'loading'} />
+        <Stat label="Target" value={targets ? <CountUp value={targets.calories} /> : '—'} sub="kcal a day" />
+        <Stat label="Maintenance" value={adaptive ? <CountUp value={adaptive.tdee} /> : targets?.tdee ? <CountUp value={targets.tdee} /> : '—'} sub={adaptive ? 'measured' : 'formula'} />
       </div>
 
       <MacroTrend open={open.macros} onToggle={() => toggle('macros')} daily={daily} loaded={loaded.food} />
@@ -333,20 +333,19 @@ export default function Progress() {
 }
 
 /** A card that opens out into a full chart. Tapping the header toggles it. */
-function TrendCard({ id, open, onToggle, icon, color, title, value, sub, spark, children }) {
+function TrendCard({ id, open, onToggle, title, value, sub, spark, children }) {
   const opened = useRef(open)
   if (open) opened.current = true
   return (
-    <section className={`card trend-card${open ? ' open' : ''}`} id={`trend-${id}`} style={{ '--c': color }}>
+    <section className={`card trend-card${open ? ' open' : ''}`} id={`trend-${id}`}>
       <button className="trend-head" onClick={onToggle} aria-expanded={open} aria-controls={`trend-body-${id}`}>
-        <span className="tile-icon" aria-hidden="true"><Icon name={icon} strokeWidth={2.2} duo /></span>
         <span className="grow trend-text">
           <span className="trend-title">{title}</span>
           <span className="trend-value num">{value}</span>
           {sub && <span className="trend-sub">{sub}</span>}
         </span>
         <span className="trend-spark" aria-hidden="true">{spark}</span>
-        <Icon name="right" size={16} strokeWidth={2.4} className="trend-chev" />
+        <Icon name="right" size={16} className="trend-chev" />
       </button>
       <div className="expand" id={`trend-body-${id}`}>
         <div className="expand-inner">{opened.current && <div className="trend-body">{children}</div>}</div>
@@ -375,11 +374,9 @@ function WeightTrend({ open, onToggle, goalKg }) {
       id="weight"
       open={open}
       onToggle={onToggle}
-      icon="scale"
-      color="var(--weight)"
-      title="Weight"
-      value={newest ? displayWeight(Number(newest.weight_kg), units) : 'No weigh-ins yet'}
-      sub={change != null ? `Trend ${signedV(change)} · ${PERIOD[gran]}` : newest ? 'Latest weigh-in' : 'Log one to start'}
+      title="Weight trend"
+      value={change != null ? signedV(change) : newest ? displayWeight(Number(newest.weight_kg), units) : 'No weigh-ins yet'}
+      sub={change != null ? PERIOD[gran][0].toUpperCase() + PERIOD[gran].slice(1) : newest ? 'Latest weigh-in' : 'Log one to start'}
       spark={<Sparkline values={series.slice(-30).map((p) => conv(p.trend))} color="var(--weight)" width={72} height={28} />}
     >
       <Segmented label="Weight chart period" value={gran} onChange={setGran} options={GRANULARITY} />
@@ -392,7 +389,6 @@ function WeightTrend({ open, onToggle, goalKg }) {
             dots={dots}
             granularity={gran}
             color="var(--weight)"
-            color2="var(--purple)"
             target={goalKg ? conv(goalKg) : null}
             targetLabel="goal"
             format={(v) => (Math.abs(v) >= 100 ? Math.round(v) : v.toFixed(1))}
@@ -417,10 +413,10 @@ function WeightTrend({ open, onToggle, goalKg }) {
 }
 
 const MACROS = [
-  ['calories', 'kcal', 'var(--kcal)', 'var(--kcal-b)', 'kcal'],
-  ['protein', 'Protein', 'var(--protein)', null, 'g'],
-  ['carbs', 'Carbs', 'var(--carbs)', null, 'g'],
-  ['fat', 'Fat', 'var(--fat)', null, 'g'],
+  ['calories', 'kcal', 'var(--kcal)', 'kcal'],
+  ['protein', 'Protein', 'var(--protein)', 'g'],
+  ['carbs', 'Carbs', 'var(--carbs)', 'g'],
+  ['fat', 'Fat', 'var(--fat)', 'g'],
 ]
 
 function MacroTrend({ open, onToggle, daily, loaded }) {
@@ -428,7 +424,7 @@ function MacroTrend({ open, onToggle, daily, loaded }) {
   const [gran, setGran] = useState('day')
   const [metric, setMetric] = useState('calories')
   const [style, setStyle] = useState('bars')
-  const [, label, color, color2, unit] = MACROS.find((m) => m[0] === metric)
+  const [, label, color, unit] = MACROS.find((m) => m[0] === metric)
   // Daily view shows every logged day; weekly and monthly average only full days.
   const days = Object.entries(daily).filter(([, d]) => (gran === 'day' ? d.count > 0 : d.calories >= 500))
   const pts = days.map(([date, d]) => ({ date, value: Math.round(d[metric]) }))
@@ -443,8 +439,6 @@ function MacroTrend({ open, onToggle, daily, loaded }) {
       id="macros"
       open={open}
       onToggle={onToggle}
-      icon="chart"
-      color="var(--kcal)"
       title="Calories & macros"
       value={stats ? `${fmtN(stats.avg)} ${unit === 'g' ? 'g' : 'kcal'}` : loaded ? 'Nothing logged yet' : 'Loading…'}
       sub={stats ? `${label === 'kcal' ? 'Calories' : label}, daily avg · ${PERIOD[gran]}` : loaded ? 'Log food to see trends' : '\u00a0'}
@@ -455,8 +449,8 @@ function MacroTrend({ open, onToggle, daily, loaded }) {
         <ChartStyle value={style} onChange={setStyle} />
       </div>
       <div className="metric-chips" role="radiogroup" aria-label="Nutrient">
-        {MACROS.map(([id, l, c]) => (
-          <button key={id} type="button" role="radio" aria-checked={metric === id} className={`chip${metric === id ? ' tinted' : ''}`} style={{ '--c': c }} onClick={() => setMetric(id)}>
+        {MACROS.map(([id, l]) => (
+          <button key={id} type="button" role="radio" aria-checked={metric === id} className={`chip${metric === id ? ' tinted' : ''}`} onClick={() => setMetric(id)}>
             {id === 'calories' ? 'Calories' : l}
           </button>
         ))}
@@ -468,13 +462,11 @@ function MacroTrend({ open, onToggle, daily, loaded }) {
           buckets={buckets}
           granularity={gran}
           color={color}
-          color2={color2}
           target={target}
           format={fmtN}
           unit={unit}
           bars={style === 'bars'}
-          // Calories over target show in orange; for protein, more is fine.
-          barColor={metric === 'protein' ? undefined : (v) => (target && v > target ? 'var(--over)' : color)}
+          over={metric !== 'protein'} // for protein, more is fine
           ariaLabel={`${label} trend, ${PERIOD[gran]}`}
         />
       )}
@@ -486,7 +478,7 @@ function MacroTrend({ open, onToggle, daily, loaded }) {
         </div>
       )}
       <p className="tiny muted trend-note">
-        {gran === 'day' ? 'Every day with food logged.' : `Average per day across each ${gran}, counting only days with 500+ kcal logged.`} The dashed line is your target{style === 'bars' && metric !== 'protein' ? '; orange bars went over it' : ''}.
+        {gran === 'day' ? 'Every day with food logged.' : `Average per day across each ${gran}, counting only days with 500+ kcal logged.`} The dashed line is your target{style === 'bars' && metric !== 'protein' ? '; rust is what went over it' : ''}.
       </p>
     </TrendCard>
   )
@@ -529,12 +521,10 @@ function DoseTrend({ open, onToggle }) {
       id="dose"
       open={open}
       onToggle={onToggle}
-      icon={plan?.route === 'oral' ? 'pill' : 'syringe'}
-      color="var(--purple)"
       title={`${plan?.name || 'GLP-1'} dose`}
       value={current != null ? formatDose(current, unit) : plan ? formatDose(plan.dose, unit) : '—'}
       sub={logged ? `${logged} logged${changes ? ` · ${changes} change${changes > 1 ? 's' : ''}` : ''}` : 'From your plan’s start date'}
-      spark={<Sparkline values={bucketAverages(levels, 'week', today, 12, 'last').map((b) => b.value)} color="var(--purple)" width={72} height={28} />}
+      spark={<Sparkline values={bucketAverages(levels, 'week', today, 12, 'last').map((b) => b.value)} color="var(--kcal)" width={72} height={28} />}
     >
       <Segmented label="Dose chart period" value={gran} onChange={setGran} options={GRANULARITY} />
       {doses === null ? null : (
@@ -543,8 +533,7 @@ function DoseTrend({ open, onToggle }) {
             buckets={buckets}
             dots={marks}
             granularity={gran}
-            color="var(--purple)"
-            color2="var(--indigo)"
+            color="var(--kcal)"
             format={fmtD}
             unit={unit}
             step
@@ -617,7 +606,7 @@ function WhereYouAre({ status, startKg, goalKg, rate, eta }) {
           </div>
           <div className="where-ends">
             <span>Start {v1(startKg)}</span>
-            <strong className="num">{goal.reached ? 'Goal reached 🎉' : `${pct}% there`}</strong>
+            <strong className="num">{goal.reached ? 'Goal reached' : `${pct}% there`}</strong>
             <span>Goal {v1(goalKg)}</span>
           </div>
         </div>
@@ -677,23 +666,21 @@ function Wellbeing({ today }) {
   for (const m of moods) checkins[m.log_date] = (checkins[m.log_date] || 0) + 1
   return (
     <section className="card">
-      <CardHeader title="Wellbeing, 14 days">
+      <CardHeader title="Wellbeing, 14 days" sub="Your mood each day. Higher is better.">
         <button className="btn sm secondary" onClick={() => openSheet('mood', { date: today, daily: byDate[today] })}>Check in</button>
       </CardHeader>
       <div className="mood-strip" aria-label="Mood for each of the last 14 days">
         {dates.map((d) => {
           const m = MOOD_BY_V[byDate[d]?.mood]
           return (
-            <span key={d} className={`mood-cell${m ? ' has' : ''}`} title={`${formatShortDate(d)}: ${m ? `${m.label}${checkins[d] > 1 ? ` (latest of ${checkins[d]})` : ''}` : 'no check-in'}`} style={{ '--c': m?.color }}>
-              {m ? m.emoji : ''}
-            </span>
+            <span key={d} className={`mood-cell${m ? ' has' : ''}`} title={`${formatShortDate(d)}: ${m ? `${m.label}${checkins[d] > 1 ? ` (latest of ${checkins[d]})` : ''}` : 'no check-in'}`} style={{ '--v': m?.v }} />
           )
         })}
       </div>
       <div className="stats">
-        <Stat label="Mood" color="var(--yellow)" value={sum.mood ? MOOD_BY_V[Math.round(sum.mood)]?.label : '—'} sub={sum.mood ? `${sum.mood} / 5 avg` : 'none yet'} />
-        <Stat label="Water" color="var(--water)" value={sum.waterMl ? formatWater(sum.waterMl) : '—'} sub={`goal ${formatWater(waterTarget)}`} />
-        <Stat label="Energy" color="var(--green)" value={sum.energy ? `${sum.energy}/5` : '—'} sub="average" />
+        <Stat label="Mood" value={sum.mood ? MOOD_BY_V[Math.round(sum.mood)]?.label : '—'} sub={sum.mood ? `${sum.mood} / 5 avg` : 'none yet'} />
+        <Stat label="Water" value={sum.waterMl ? formatWater(sum.waterMl) : '—'} sub={`goal ${formatWater(waterTarget)}`} />
+        <Stat label="Energy" value={sum.energy ? `${sum.energy}/5` : '—'} sub="average" />
       </div>
       {sum.symptoms.length > 0 && (
         <p className="small muted">
@@ -712,12 +699,12 @@ function ExerciseSummary({ workouts, today, units }) {
     <section className="card">
       <CardHeader title="Exercise, last 7 days" />
       <div className="stats mb-3">
-        <Stat inner label="Sessions" color="var(--red)" value={week.sessions} />
-        <Stat inner label="Minutes" color="var(--orange)" value={week.minutes} />
-        <Stat inner label="Burned" color="var(--pink)" value={fmtN(week.kcal)} sub="net kcal" />
-        <Stat inner label="Strength" color="var(--purple)" value={week.strength} sub="aim for 2+" />
-        <Stat inner label="Treadmill" color="var(--blue)" value={week.treadmill} sub={week.treadmillKm ? km(week.treadmillKm) : 'sessions'} />
-        <Stat inner label="28 days" color="var(--teal)" value={month.sessions} sub={`${month.minutes} min`} />
+        <Stat label="Sessions" value={week.sessions} />
+        <Stat label="Minutes" value={week.minutes} />
+        <Stat label="Burned" value={fmtN(week.kcal)} sub="net kcal" />
+        <Stat label="Strength" value={week.strength} sub="aim for 2+" />
+        <Stat label="Treadmill" value={week.treadmill} sub={week.treadmillKm ? km(week.treadmillKm) : 'sessions'} />
+        <Stat label="28 days" value={month.sessions} sub={`${month.minutes} min`} />
       </div>
       <p className="tiny muted">
         Aim for 2–3 strength sessions a week to keep muscle while you lose fat, plus walking or treadmill for steps.
@@ -726,9 +713,9 @@ function ExerciseSummary({ workouts, today, units }) {
   )
 }
 
-function Stat({ label, value, sub, color, inner }) {
+function Stat({ label, value, sub }) {
   return (
-    <div className={`stat${inner ? ' inner' : ''}`} style={{ '--c': color }}>
+    <div className="stat">
       <div className="l">{label}</div>
       <div className="v num">{value}</div>
       {sub && <div className="s">{sub}</div>}
@@ -745,7 +732,7 @@ function WeighIns({ weights }) {
     <section className="card" id="weigh-ins">
       <CardHeader title="Weigh-ins">
         <button className="btn secondary sm" onClick={() => openSheet('weight')}>
-          <Icon name="plus" size={16} strokeWidth={2.6} /> Log
+          <Icon name="plus" size={16} strokeWidth={2} /> Log
         </button>
       </CardHeader>
       {!list.length && <p className="small muted">No weigh-ins yet. You can log one for any day, including past days.</p>}
@@ -788,7 +775,7 @@ function GoalEstimateCard({ est, today, units }) {
   const range = est.earliest !== est.latest ? `${formatEta(est.earliest, today)} – ${formatEta(est.latest, today)}` : null
   return (
     <section className="card goal-est rise" aria-label="Mimi’s goal estimate">
-      <CardHeader lead={<PenguinFace size={34} />} eyebrow="Mimi’s estimate" title={`Goal around ${formatShortDate(est.eta)} ${est.eta.slice(0, 4)}`}>
+      <CardHeader eyebrow="Mimi’s estimate" title={`Goal around ${formatShortDate(est.eta)} ${est.eta.slice(0, 4)}`}>
         <span className={`badge ${est.confidence === 'high' ? 'jam' : est.confidence === 'low' ? 'off' : 'usda'}`}>{est.confidence} confidence</span>
       </CardHeader>
       {est.summary && <p className="small mb-2">{est.summary}</p>}
@@ -809,14 +796,14 @@ function ChartStyle({ value, onChange }) {
         ['line', 'trend', 'Line'],
       ].map(([v, icon, l]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={l} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
-          <Icon name={icon} size={17} strokeWidth={2.2} />
+          <Icon name={icon} size={17} />
         </button>
       ))}
     </span>
   )
 }
 
-/** Weight: how far the trend moved each week, down in teal, up in orange. */
+/** Weight: how far the trend moved each week, down in green, up in rust. */
 function WeeklyChange() {
   const { series, today, units } = useApp()
   const unit = weightUnit(units)
@@ -919,8 +906,8 @@ function MealSplitCard({ entries }) {
 const CAL_LEVELS = {
   on: { label: 'On target', color: 'var(--brand)' },
   under: { label: 'Under', color: 'color-mix(in srgb, var(--brand) 42%, var(--card))' },
-  over: { label: 'Over', color: 'var(--over)' },
-  partial: { label: 'Partial', color: 'color-mix(in srgb, var(--text-3) 55%, var(--card))' },
+  over: { label: 'Over', color: 'color-mix(in srgb, var(--over) 62%, var(--card))' },
+  partial: { label: 'Partial', color: 'transparent' },
 }
 const CAL_WEEKS = 15
 
@@ -991,7 +978,7 @@ function WeekdayRhythm({ daily, loaded }) {
         bars
         buckets={buckets}
         labelOf={(b, long) => (long ? `${DAY_NAMES[b.key]}s · ${b.n} day${b.n === 1 ? '' : 's'}` : DAY_NAMES[b.key][0])}
-        barColor={(v) => (target && v > target ? 'var(--over)' : 'var(--kcal)')}
+        over
         target={target}
         format={fmtN}
         unit="kcal"
@@ -1033,7 +1020,7 @@ function SleepSteps() {
         <CardHeader title="Sleep and steps" />
         <p className="small muted">Bring them in from the Health app’s export. Mimi uses them to spot patterns, like eating more after a short night.</p>
         <button className="btn sm secondary" onClick={() => openSheet('appleImport')}>
-          <Icon name="heart" size={16} strokeWidth={2.4} /> Import from Apple Health
+          <Icon name="heart" size={16} /> Import from Apple Health
         </button>
       </section>
     )
@@ -1064,14 +1051,14 @@ function SleepSteps() {
         granularity="day"
         target={sleep ? 7 : STEP_GOAL}
         targetLabel={sleep ? '7 h' : '7k'}
-        barColor={(v) => (sleep ? (v < 6 ? 'var(--over)' : 'var(--indigo)') : v >= STEP_GOAL ? 'var(--green)' : 'color-mix(in srgb, var(--green) 45%, var(--card))')}
+        barColor={(v) => (sleep ? (v < 6 ? 'var(--over)' : 'var(--kcal)') : v >= STEP_GOAL ? 'var(--kcal)' : 'color-mix(in srgb, var(--kcal) 42%, var(--card))')}
         format={sleep ? (v) => v.toFixed(1) : kSteps}
         tipFormat={sleep ? (v) => v.toFixed(1) : fmtN}
         unit={sleep ? 'h' : 'steps'}
         ariaLabel={sleep ? 'Hours asleep each night, last 30 days' : 'Steps each day, last 30 days'}
       />
       <p className="tiny muted trend-note">
-        {sleep ? 'Nights under 6 hours are orange. Short sleep tends to raise appetite the next day.' : `Days at ${STEP_GOAL.toLocaleString('en-GB')}+ steps are full green.`}
+        {sleep ? 'Nights under 6 hours are in rust. Short sleep tends to raise appetite the next day.' : `Days at ${STEP_GOAL.toLocaleString('en-GB')}+ steps are the darker bars.`}
       </p>
     </section>
   )

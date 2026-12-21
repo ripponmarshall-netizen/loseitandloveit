@@ -17,10 +17,16 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // Only this app's caches: other apps on the same address have their own.
+      // The one before this stays (keys come oldest first), so a page still
+      // open on the last version can load the parts it hasn't opened yet.
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('lili-') && k !== CACHE).slice(0, -1).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   )
 })
+
+// This version's copy first; the last version's only if there's none.
+const fromCache = async (req) => (await (await caches.open(CACHE)).match(req, { ignoreVary: true })) || caches.match(req, { ignoreVary: true })
 
 self.addEventListener('fetch', (event) => {
   const req = event.request
@@ -41,7 +47,7 @@ self.addEventListener('fetch', (event) => {
       }
       return res
     })
-    const cached = () => caches.match('./index.html', { ignoreVary: true })
+    const cached = () => fromCache('./index.html')
     const slow = new Promise((resolve) => setTimeout(resolve, NAV_TIMEOUT_MS)).then(cached)
     event.respondWith(
       Promise.race([network.catch(cached), slow.then((hit) => hit || network)]).then((res) => res || network),
@@ -60,7 +66,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res
         })
-        .catch(() => caches.match(req, { ignoreVary: true })),
+        .catch(() => fromCache(req)),
     )
     return
   }

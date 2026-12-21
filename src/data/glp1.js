@@ -73,11 +73,11 @@ export const SITE_BY_ID = Object.fromEntries(INJECTION_SITES.map((s) => [s.id, s
 export const ROTATION_ORDER = ['abdomen-ll', 'abdomen-lr', 'thigh-l', 'thigh-r', 'abdomen-ul', 'abdomen-ur', 'arm-l', 'arm-r']
 
 export const MOODS = [
-  { v: 1, emoji: '😣', label: 'Awful', color: 'var(--red)' },
-  { v: 2, emoji: '😕', label: 'Low', color: 'var(--orange)' },
-  { v: 3, emoji: '😐', label: 'Okay', color: 'var(--yellow)' },
-  { v: 4, emoji: '🙂', label: 'Good', color: 'var(--green)' },
-  { v: 5, emoji: '😄', label: 'Great', color: 'var(--mint)' },
+  { v: 1, icon: 'mood1', label: 'Awful' },
+  { v: 2, icon: 'mood2', label: 'Low' },
+  { v: 3, icon: 'mood3', label: 'Okay' },
+  { v: 4, icon: 'mood4', label: 'Good' },
+  { v: 5, icon: 'mood5', label: 'Great' },
 ]
 export const MOOD_BY_V = Object.fromEntries(MOODS.map((m) => [m.v, m]))
 

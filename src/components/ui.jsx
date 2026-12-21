@@ -72,6 +72,13 @@ const PATHS = {
   snow: 'M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 6.5l2.5-2M9.5 19.5L12 17.5l2.5 2',
   music: 'M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
   racquet: 'M14.5 3a6 6 0 1 0 .01 0M10.3 13.7L4 20M11.5 6l6 6M9 8.5l6 6',
+  // Moods, 1 (awful) to 5 (great)
+  mood1: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9.2 10v.6M14.8 10v.6M8.6 16c.7-1.5 1.9-2.3 3.4-2.3s2.7.8 3.4 2.3',
+  mood2: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9.2 10v.6M14.8 10v.6M9 15.6c.8-.8 1.8-1.2 3-1.2s2.2.4 3 1.2',
+  mood3: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9.2 10v.6M14.8 10v.6M9 15h6',
+  mood4: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9.2 10v.6M14.8 10v.6M9 14.2c.8.8 1.8 1.2 3 1.2s2.2-.4 3-1.2',
+  mood5: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM8.4 10.4c.3-.6.7-.8 1.1-.8s.8.2 1.1.8M13.4 10.4c.3-.6.7-.8 1.1-.8s.8.2 1.1.8M8.4 13.4h7.2c-.4 2-1.8 3.1-3.6 3.1s-3.2-1.1-3.6-3.1z',
+  flag: 'M6 21V4M6 4.5h11.5l-2.5 4 2.5 4H6',
   // Workout buddy
   play: 'M8 5.5v13l10.5-6.5z',
   pause: 'M8.5 5.5v13M15.5 5.5v13',
@@ -83,49 +90,12 @@ const PATHS = {
   list: 'M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.5M4.5 12h.5M4.5 17.5h.5',
 }
 
-// The area inside an icon, for two-tone (`duo`) and selected (`solid`) icons.
-// `true` reuses the outline itself (closed shapes); a string is a separate
-// area (e.g. the ground under a trend line). Icons not listed stay line-only.
-const AREAS = {
-  grid: true,
-  gear: true,
-  chat: true,
-  drop: true,
-  flame: true,
-  heart: true,
-  moon: true,
-  pill: 'M9.5 4.5a4.95 4.95 0 0 1 7 7l-5 5a4.95 4.95 0 0 1-7-7z',
-  scale: 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',
-  smile: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z',
-  target: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z',
-  clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z',
-  trend: 'M4 17l5-5 4 3 7-8v13H4z',
-  syringe: 'M11 8l5 5-6.5 6.5H5v-4.5z',
-  cup: 'M6.6 9h10.8l-1.1 10a1.5 1.5 0 0 1-1.5 1.4H9.2a1.5 1.5 0 0 1-1.5-1.4z',
-  calendar: 'M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z',
-  sunrise: 'M7 18a5 5 0 0 1 10 0z',
-  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-  moonStar: 'M18.5 14.5A7 7 0 0 1 9.5 5.5a7.5 7.5 0 1 0 9 9z',
-  apple: 'M12 7.6C10.4 6.6 7.6 6.5 6.1 8.4 4.3 10.7 5 14.6 6.8 17.3 8 19.1 9.4 20.2 10.7 19.9c.5-.1.9-.4 1.3-.4s.8.3 1.3.4c1.3.3 2.7-.8 3.9-2.6 1.8-2.7 2.5-6.6.7-8.9-1.5-1.9-4.3-1.8-5.9-.8z',
-  person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-  note: 'M6 4h9l3 3v13H6z',
-  house: 'M6 9.5V19h12V9.5L12 4.5z',
-  cloud: true,
-  leaf: 'M5 19c0-8 5-13 14-14-1 9-6 14-14 14z',
-  play: true,
-  timer: 'M12 6.5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z',
-}
+// Closed outlines that fill in when their tab is selected.
+const SOLID = new Set(['grid', 'gear'])
 
-/**
- * Line icon. `duo` adds a soft fill of the same colour inside the shape (for
- * tinted tiles); `solid` fills it fully, as iOS does for the selected tab.
- */
-export function Icon({ name, size, className, style, strokeWidth = 2, duo = false, solid = false }) {
-  const area = (duo || solid) && AREAS[name]
-  const areaPath = area === true ? PATHS[name] : area
-  // Solid fills only whole outlines; a separate area (under a trend line, a
-  // scale's body with its dial on top) gets a strong tint so the lines still show.
-  const opacity = solid ? (area === true ? 1 : 0.34) : 0.22
+/** Line icon, one weight across the app. `solid` fills it, for the selected tab. */
+export function Icon({ name, size, className, style, strokeWidth = 1.6, solid = false }) {
+  const fill = solid && SOLID.has(name)
   return (
     <svg
       viewBox="0 0 24 24"
@@ -133,14 +103,14 @@ export function Icon({ name, size, className, style, strokeWidth = 2, duo = fals
       height={size}
       className={className}
       style={style}
-      fill="none"
+      fill={fill ? 'currentColor' : 'none'}
+      fillRule="evenodd"
       stroke="currentColor"
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      {areaPath && <path d={areaPath} fill="currentColor" fillOpacity={opacity} fillRule="evenodd" stroke="none" />}
       <path d={PATHS[name]} />
     </svg>
   )
@@ -149,7 +119,7 @@ export function Icon({ name, size, className, style, strokeWidth = 2, duo = fals
 /** The grey › at the end of a row that opens something. */
 export const Chevron = () => (
   <svg className="chev" viewBox="0 0 8 14" aria-hidden="true">
-    <path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
 
@@ -302,7 +272,7 @@ export function Thinking({ status = 'Mimi is thinking…', size = 64 }) {
 
 // ---------------------------------------------------------------- avatar
 
-/** The user's profile photo, or their initial on a gradient. */
+/** The user's profile photo, or their initial. */
 export function Avatar({ profile, name, size = 60, className = '' }) {
   const initial = (name || profile?.display_name || '?').trim()[0]?.toUpperCase() || '?'
   const src = typeof profile?.avatar === 'string' && profile.avatar.startsWith('data:image/') ? profile.avatar : null
@@ -475,7 +445,7 @@ export function Sheet({ ref, title, onClose, children, action, tall = false }) {
             <div className="row">
               {action}
               <button className="icon-btn filled" aria-label="Close" onClick={close}>
-                <Icon name="close" strokeWidth={2.6} />
+                <Icon name="close" strokeWidth={2} />
               </button>
             </div>
           </div>
@@ -506,7 +476,7 @@ export function Screen({ title, eyebrow, onClose, closeIcon = 'close', closeLabe
     <div ref={el} className={`screen ${className}`} role="dialog" aria-modal="true" aria-label={title}>
       <header className="screen-bar">
         <button type="button" className="icon-btn filled" aria-label={closeLabel} onClick={onClose}>
-          <Icon name={closeIcon} strokeWidth={2.6} />
+          <Icon name={closeIcon} strokeWidth={2} />
         </button>
         <div className="screen-title">
           {eyebrow && <span className="eyebrow ellipsis">{eyebrow}</span>}
@@ -522,11 +492,12 @@ export function Screen({ title, eyebrow, onClose, closeIcon = 'close', closeLabe
 
 // ---------------------------------------------------------------- controls
 
-export function Segmented({ value, options, onChange, label }) {
+/** One of a few. `tabs` draws it as text tabs with a sliding underline. */
+export function Segmented({ value, options, onChange, label, tabs = false }) {
   const found = options.findIndex(([v]) => v === value)
   const i = Math.max(0, found)
   return (
-    <div className={`segmented${found < 0 ? ' empty' : ''}${options.length >= 5 ? ' many' : ''}`} role="radiogroup" aria-label={label} style={{ '--n': options.length, '--i': i }}>
+    <div className={`segmented${tabs ? ' tabs' : ''}${found < 0 ? ' empty' : ''}${options.length >= 5 ? ' many' : ''}`} role="radiogroup" aria-label={label} style={{ '--n': options.length, '--i': i }}>
       <span className="thumb" aria-hidden="true" />
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
@@ -537,9 +508,9 @@ export function Segmented({ value, options, onChange, label }) {
   )
 }
 
-export function Switch({ checked, onChange, label, color }) {
+export function Switch({ checked, onChange, label }) {
   return (
-    <span className="switch" style={color ? { '--c': color } : undefined}>
+    <span className="switch">
       <input type="checkbox" role="switch" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span className="track" />
       <span className="knob" />
@@ -577,21 +548,21 @@ export function ListSection({ header, footer, children }) {
   )
 }
 
-function RowIcon({ icon, color }) {
+function RowIcon({ icon }) {
   if (!icon) return null
   return (
-    <span className="row-icon" style={{ '--c': color }}>
-      <Icon name={icon} strokeWidth={2.2} duo />
+    <span className="row-icon">
+      <Icon name={icon} />
     </span>
   )
 }
 
 /** Tappable row: icon, label (+ sub), value and chevron. */
-export function ListRow({ icon, color, label, sub, value, onClick, chevron = !!onClick, className = '', children }) {
+export function ListRow({ icon, label, sub, value, onClick, chevron = !!onClick, className = '', children }) {
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag type={onClick ? 'button' : undefined} className={`list-row${icon ? ' has-icon' : ''} ${className}`} onClick={onClick}>
-      <RowIcon icon={icon} color={color} />
+      <RowIcon icon={icon} />
       <span className="label">
         {label}
         {sub && <span className="sub">{sub}</span>}
@@ -604,10 +575,10 @@ export function ListRow({ icon, color, label, sub, value, onClick, chevron = !!o
 }
 
 /** Row with an iOS switch. */
-export function ToggleRow({ icon, color, label, sub, checked, onChange }) {
+export function ToggleRow({ icon, label, sub, checked, onChange }) {
   return (
     <label className={`list-row${icon ? ' has-icon' : ''}`}>
-      <RowIcon icon={icon} color={color} />
+      <RowIcon icon={icon} />
       <span className="label">
         {label}
         {sub && <span className="sub">{sub}</span>}
@@ -618,11 +589,11 @@ export function ToggleRow({ icon, color, label, sub, checked, onChange }) {
 }
 
 /** Row that opens the native iOS picker: shows the current choice with ⌃⌄. */
-export function MenuRow({ icon, color, label, sub, value, options, onChange }) {
+export function MenuRow({ icon, label, sub, value, options, onChange }) {
   const current = options.find(([v]) => String(v) === String(value))
   return (
     <label className={`list-row menu-row${icon ? ' has-icon' : ''}`}>
-      <RowIcon icon={icon} color={color} />
+      <RowIcon icon={icon} />
       <span className="label">
         {label}
         {sub && <span className="sub">{sub}</span>}
@@ -658,35 +629,40 @@ export function MacroBar({ label, value, target, color }) {
 }
 
 // Tiny, safe renderer for coach replies: paragraphs, "- " bullets,
-// "1." numbered steps, **bold**. Builds React elements (no innerHTML),
+// "1." numbered steps, **bold**, *italics*. Builds React elements (no innerHTML),
 // so model output can't inject markup.
 export function MiniMarkdown({ text }) {
   const blocks = []
   let list = null
   for (const raw of text.split('\n')) {
     const line = raw.trimEnd()
-    const m = line.match(/^\s*(?:([-*•])|\d+[.)])\s+(.*)$/)
+    const m = line.match(/^\s*(?:([-*•])|(\d+)[.)])\s+(.*)$/)
     if (m) {
       const type = m[1] ? 'ul' : 'ol'
       if (!list || list.type !== type) {
-        list = { type, items: [] }
+        list = { type, start: Number(m[2]) || 1, items: [] }
         blocks.push(list)
       }
-      list.items.push(m[2])
-    } else {
+      list.items.push(m[3])
+    } else if (line.trim()) {
+      // A blank line doesn't end a list: steps are often spaced out, and
+      // closing it there restarted every one at 1.
       list = null
-      if (line.trim()) blocks.push({ type: 'p', text: line.replace(/^#+\s*/, '') })
+      blocks.push({ type: 'p', text: line.replace(/^#+\s*/, '') })
     }
   }
   const inline = (s, k) =>
-    s.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-      part.startsWith('**') && part.endsWith('**') ? <strong key={`${k}-${i}`}>{part.slice(2, -2)}</strong> : part,
-    )
+    // Italics need text right inside both stars and none right after, so "3*4*5" stays a sum.
+    s.split(/(\*\*[^*]+\*\*|\*[^\s*](?:[^*]*[^\s*])?\*(?!\w))/g).map((part, i) => {
+      if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={`${k}-${i}`}>{part.slice(2, -2)}</strong>
+      if (/^\*[^*]+\*$/.test(part)) return <em key={`${k}-${i}`}>{part.slice(1, -1)}</em>
+      return part
+    })
   return blocks.map((b, i) => {
     if (b.type === 'p') return <p key={i}>{inline(b.text, i)}</p>
     const List = b.type
     return (
-      <List key={i}>
+      <List key={i} start={b.type === 'ol' && b.start > 1 ? b.start : undefined}>
         {b.items.map((it, j) => (
           <li key={j}>{inline(it, `${i}-${j}`)}</li>
         ))}

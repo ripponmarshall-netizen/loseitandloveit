@@ -9,4 +9,5 @@ export const SUPABASE_PUBLISHABLE_KEY =
 
 export const AI_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/ai`
 
-export const APP_VERSION = '0.11.0'
+// Filled in from package.json by vite.config.js, so the two can't drift.
+export const APP_VERSION = __APP_VERSION__

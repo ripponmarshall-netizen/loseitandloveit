@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { displayWeight, weightUnit, weightValue } from '../lib/calc.js'
 import { daysBetween, formatShortDate } from '../lib/dates.js'
 import { newBadges } from '../lib/milestones.js'
-import { CardHeader } from './ui.jsx'
+import { CardHeader, Icon } from './ui.jsx'
 
 // ---------------------------------------------------------------- labels
 
@@ -32,7 +32,7 @@ function milestoneName(m, units) {
 export function MilestonesCard({ milestones, progress, goal, series, units, pcos }) {
   if (!milestones.length || !progress || !goal) return null
   const { next, last, toNextKg, fraction, reachedCount, total } = progress
-  // The ring and the headline track the main goal from the profile; the mini
+  // The bar and the headline track the main goal from the profile; the mini
   // milestones are the stepping stones shown underneath.
   const goalPct = Math.round(goal.fraction * 100)
   const done = !next // the trend has reached the goal
@@ -47,55 +47,36 @@ export function MilestonesCard({ milestones, progress, goal, series, units, pcos
     <section className="card milestones" aria-labelledby="ms-title">
       <CardHeader id="ms-title" title="Milestones" note={`${reachedCount} of ${total}`} />
 
-      <div className="ms-hero">
-        <svg className="ms-ring" viewBox="0 0 84 84" aria-hidden="true">
-          <circle cx="42" cy="42" r="34" className="ms-ring-bg" />
-          <circle
-            key={`goal-${goalPct}`}
-            cx="42"
-            cy="42"
-            r="34"
-            pathLength="100"
-            className="ms-ring-fg"
-            style={{ '--off': 100 - (done ? 100 : goalPct) }}
-            transform="rotate(-90 42 42)"
-          />
-        </svg>
-        <div className="ms-ring-label num" aria-hidden="true">
-          {done ? '🏆' : `${goalPct}%`}
-        </div>
-        <div className="grow">
-          {done ? (
-            <>
-              <div className="ms-next">Goal reached</div>
-              <div className="small muted">Every milestone done. Time to set a maintenance plan.</div>
-            </>
-          ) : (
-            <>
-              <div className="small muted">Your goal: {displayWeight(goal.goalKg, units)}</div>
-              <div className="ms-next num">
-                {goal.reached ? 'At your goal weight' : `${displayWeight(goal.toGoalKg, units)} to go`}
-              </div>
-              <div className="small">
-                {goal.reached ? (
-                  <span className="muted">It counts once your trend gets there too.</span>
-                ) : (
-                  <>
-                    Next milestone: <strong className="num">{milestoneText(next, units)}</strong>
-                    {next.kind !== 'goal' &&
-                      (toNextKg < 0.05 ? (
-                        <span className="muted"> · your weigh-ins are there; the trend is catching up</span>
-                      ) : (
-                        <span className="muted num"> · {displayWeight(toNextKg, units)} away</span>
-                      ))}
-                  </>
-                )}
-                {last && <span className="muted"> · last: {milestoneText(last, units)} on {formatShortDate(last.reachedOn)}</span>}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+      {done ? (
+        <>
+          <div className="ms-next">Goal reached</div>
+          <p className="small muted">Every milestone done. Time to set a maintenance plan.</p>
+        </>
+      ) : (
+        <>
+          <div className="ms-goal">
+            <div className="ms-next num">{goal.reached ? 'At your goal weight' : <>{displayWeight(goal.toGoalKg, units)} <small>to go</small></>}</div>
+            <span className="ms-pct num">{goalPct}%</span>
+          </div>
+          <div className="bar ms-bar" style={{ '--c': 'var(--weight)' }} aria-hidden="true"><i style={{ width: `${goalPct}%` }} /></div>
+          <p className="small">
+            {goal.reached ? (
+              <span className="muted">It counts once your trend gets there too.</span>
+            ) : (
+              <>
+                Next milestone: <strong className="num">{milestoneText(next, units)}</strong>
+                {next.kind !== 'goal' &&
+                  (toNextKg < 0.05 ? (
+                    <span className="muted">. Your weigh-ins are there; the trend is catching up.</span>
+                  ) : (
+                    <span className="muted num">, {displayWeight(toNextKg, units)} away.</span>
+                  ))}
+              </>
+            )}
+            {last && <span className="muted"> Last: {milestoneText(last, units)} on {formatShortDate(last.reachedOn)}.</span>}
+          </p>
+        </>
+      )}
 
       <ol className="ms-path" aria-label="Milestone path">
         {shown.map((m, i) => {
@@ -110,7 +91,7 @@ export function MilestonesCard({ milestones, progress, goal, series, units, pcos
                 </span>
               )}
               <span className="ms-dot" aria-hidden="true">
-                {m.reached ? '✓' : m.kind === 'goal' ? '★' : m.kind === 'health' ? '♥' : ''}
+                {m.reached ? <Icon name="check" size={12} strokeWidth={3} /> : m.kind === 'goal' ? <Icon name="flag" size={12} strokeWidth={2} /> : null}
               </span>
               <span className="ms-label num">{milestoneLabel(m, units)}</span>
               <span className="sr-only">
@@ -126,8 +107,8 @@ export function MilestonesCard({ milestones, progress, goal, series, units, pcos
       <p className="tiny muted mt-3">
         Milestones count when your <strong>trend</strong> gets there, so one heavy morning can't take one away.{' '}
         {pcos
-          ? 'With PCOS, the 5% and 10% marks (♥) can bring back regular cycles and help fertility, even while the goal is far off.'
-          : 'The 5% and 10% marks (♥) already lower blood pressure and blood sugar.'}
+          ? 'With PCOS, the 5% and 10% marks can bring back regular cycles and help fertility, even while the goal is far off.'
+          : 'The 5% and 10% marks already lower blood pressure and blood sugar.'}
       </p>
     </section>
   )
@@ -184,11 +165,10 @@ export function MilestoneChart({ series, milestones, next, units }) {
             </g>
           )
         })}
-        <path className="draw" pathLength="1" d={line} fill="none" stroke="var(--indigo)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        <path className="draw" pathLength="1" d={line} fill="none" stroke="var(--weight)" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
         {reached.map((m, i) => (
           <g key={m.id} className="ms-marker" style={{ '--i': i }} transform={`translate(${x(m.reachedOn).toFixed(1)} ${y(conv(m.targetKg)).toFixed(1)})`}>
-            <circle r="7" />
-            <path d="M-3 0.2 L-0.8 2.4 L3.2 -2.2" />
+            <circle r="3.5" />
           </g>
         ))}
         <circle cx={x(last.date)} cy={y(last.v)} r="4.5" className="ms-now" />
@@ -207,17 +187,16 @@ export function BadgeGrid({ badges, fresh = [], units, onOpen }) {
     <section className="card" aria-labelledby="badges-title">
       <CardHeader id="badges-title" title="Badges" note={`${earned} of ${badges.length}`} />
       <div className="award-grid">
-        {badges.map((b, i) => (
+        {badges.map((b) => (
           <button
             key={b.id}
             type="button"
-            className={`award rise${b.earned ? ' earned' : ''}${fresh.includes(b.id) ? ' fresh' : ''}`}
-            style={{ '--i': i, '--c': b.color }}
+            className={`award${b.earned ? ' earned' : ''}${b.mark.top ? ' top' : ''}${fresh.includes(b.id) ? ' fresh' : ''}`}
             onClick={() => onOpen(b)}
             aria-label={`${b.title}: ${b.earned ? 'earned' : `locked, ${progressText(b, units)}`}`}
           >
             <span className="award-medal">
-              <span className="award-emoji" aria-hidden="true">{b.emoji}</span>
+              <BadgeMark mark={b.mark} />
               {!b.earned && <AwardRing value={b.goal ? b.value / b.goal : 0} />}
             </span>
             <span className="award-title">{b.title}</span>
@@ -229,6 +208,12 @@ export function BadgeGrid({ badges, fresh = [], units, onOpen }) {
   )
 }
 
+/** What a badge shows: a number with a small unit, or a line icon. */
+function BadgeMark({ mark }) {
+  if (mark.icon) return <Icon name={mark.icon} />
+  return <span aria-hidden="true">{mark.text}{mark.unit && <small>{mark.unit}</small>}</span>
+}
+
 function progressText(b, units) {
   if (b.weightBased) return `${r1(weightValue(b.value, units))} / ${r1(weightValue(b.goal, units))} ${weightUnit(units)}`
   return `${Math.floor(b.value)} / ${b.goal}`
@@ -237,7 +222,8 @@ function progressText(b, units) {
 function AwardRing({ value }) {
   return (
     <svg className="award-ring" viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="29" pathLength="100" style={{ '--off': 100 - Math.round(Math.max(0, Math.min(1, value)) * 100) }} transform="rotate(-90 32 32)" />
+      <circle cx="32" cy="32" r="30.5" />
+      <circle className="fg" cx="32" cy="32" r="30.5" pathLength="100" style={{ '--off': 100 - Math.round(Math.max(0, Math.min(1, value)) * 100) }} transform="rotate(-90 32 32)" />
     </svg>
   )
 }
@@ -259,21 +245,20 @@ export function BadgeCelebration({ badges, units, onDone }) {
   // Portal to <body>: an animating page (transform) would otherwise trap this fixed overlay.
   return createPortal(
     <div className="celebrate" role="dialog" aria-modal="true" aria-label={`New badge: ${b.title}`} onClick={next}>
-      <div className="celebrate-card" key={b.id} style={{ '--c': b.color }} onClick={(e) => e.stopPropagation()}>
-        <div className="celebrate-burst" aria-hidden="true" />
+      <div className="celebrate-card" key={b.id} onClick={(e) => e.stopPropagation()}>
         <div className="confetti" aria-hidden="true">
           {CONFETTI.map((k) => (
             <i key={k} style={{ '--k': k }} />
           ))}
         </div>
-        <div className="celebrate-medal" aria-hidden="true">
-          <span>{b.emoji}</span>
+        <div className={`celebrate-medal${b.mark.top ? ' top' : ''}`} aria-hidden="true">
+          <BadgeMark mark={b.mark} />
         </div>
         <div className="eyebrow">New badge</div>
         <h2 className="celebrate-title">{b.title}</h2>
         <p className="muted">{b.desc}{b.weightBased ? ` (${displayWeight(b.goal, units)})` : ''}</p>
         <button className="btn block" autoFocus onClick={next}>
-          {more > 0 ? `Nice! Next (${more} more)` : 'Nice!'}
+          {more > 0 ? `Next badge (${more} more)` : 'Done'}
         </button>
       </div>
     </div>,
@@ -290,9 +275,9 @@ export function BadgeDetail({ badge, units, onClose }) {
   }, [onClose])
   return createPortal(
     <div className="celebrate quiet" role="dialog" aria-modal="true" aria-label={badge.title} onClick={onClose}>
-      <div className="celebrate-card" style={{ '--c': badge.color }} onClick={(e) => e.stopPropagation()}>
-        <div className={`celebrate-medal${badge.earned ? '' : ' locked'}`} aria-hidden="true">
-          <span>{badge.emoji}</span>
+      <div className="celebrate-card" onClick={(e) => e.stopPropagation()}>
+        <div className={`celebrate-medal${badge.earned ? '' : ' locked'}${badge.earned && badge.mark.top ? ' top' : ''}`} aria-hidden="true">
+          <BadgeMark mark={badge.mark} />
         </div>
         <h2 className="celebrate-title">{badge.title}</h2>
         <p className="muted">{badge.desc}</p>

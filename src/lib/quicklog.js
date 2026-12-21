@@ -1,6 +1,7 @@
 // "Log anything": turn a short phrase into an action. Pure and tested.
 import { GLP1_MEDS } from '../data/glp1.js'
 import { WORKOUT_TYPES } from '../data/appleWorkouts.js'
+import { parseNum } from './calc.js'
 import { BOTTLE_ML, GLASS_ML } from './glp1.js'
 
 export function guessMeal(date = new Date()) {
@@ -11,8 +12,8 @@ export function guessMeal(date = new Date()) {
   return 'snack'
 }
 
-const NUM = '(\\d+(?:[.,]\\d+)?)'
-const toNum = (s) => Number(String(s).replace(',', '.'))
+const NUM = '(\\d{1,3}(?:,\\d{3})+|\\d+(?:[.,]\\d+)?)'
+const toNum = parseNum
 
 const WATER_UNITS = [
   [/^(ml|millilitres?|milliliters?)$/, 1],
@@ -61,12 +62,17 @@ const OTHER_WORKOUTS = WORKOUT_TYPES.flatMap((t) =>
 ).sort((a, b) => b.n.length - a.n.length)
 
 const MOOD_WORDS = [
+  [/\bnot (?:so |too |very |feeling (?:so |too |very )?)?(?:good|great|well|happy)\b/, 2],
   [/\b(awful|terrible|horrible|miserable)\b/, 1],
   [/\b(bad|low|down|sad|rough|meh)\b/, 2],
   [/\b(ok|okay|fine|alright|so-so)\b/, 3],
   [/\b(good|well|happy|decent)\b/, 4],
   [/\b(great|amazing|excellent|fantastic|brilliant)\b/, 5],
 ]
+
+// "1 hr 30 min" is 90, "1.5 h" is 90, "45 min" is 45.
+const typedMinutes = (both, one) =>
+  both ? toNum(both[1]) * 60 + Number(both[2] ?? both[3]) : one ? toNum(one[1]) * (/^h/.test(one[0].replace(/^[\d.,\s]+/, '')) ? 60 : 1) : null
 
 const DRINK = /\b(juice|soda|pop|tea|coffee|milk|latte|drink|smoothie|shake|beer|wine|rum|punch|sorrel|malta|lemonade|bag juice|coconut water|energy drink)\b/
 
@@ -101,10 +107,11 @@ export function parseQuickLog(input) {
     return { type: 'mood', mood: null }
   }
 
-  const minutes = text.match(new RegExp(`${NUM}\\s*(?:min|mins|minutes|m)\\b`)) || text.match(new RegExp(`${NUM}\\s*(?:hr|hrs|hours?|h)\\b`))
+  const both = text.match(new RegExp(`${NUM}\\s*(?:hr|hrs|hours?|h)(?:\\s*(?:and\\s*)?(\\d{1,2})\\s*(?:min|mins|minutes|m)|(\\d{2}))\\b`))
+  const minutes = both || text.match(new RegExp(`${NUM}\\s*(?:min|mins|minutes|m)\\b`)) || text.match(new RegExp(`${NUM}\\s*(?:hr|hrs|hours?|h)\\b`))
   const ex = EXERCISE.find(([re]) => re.test(text))
   if (ex && (minutes || !DRINK.test(text))) {
-    const mins = minutes ? toNum(minutes[1]) * (/\bh/.test(minutes[0].replace(/^[\d.,\s]+/, '')) ? 60 : 1) : null
+    const mins = typedMinutes(both, minutes)
     return { type: 'exercise', minutes: mins, ...ex[1] }
   }
 
@@ -112,7 +119,7 @@ export function parseQuickLog(input) {
   // the whole phrase, so foods are never mistaken for sport.
   const other = OTHER_WORKOUTS.find((o) => o.re.test(text))
   if (other && (minutes || text === other.n)) {
-    const mins = minutes ? toNum(minutes[1]) * (/\bh/.test(minutes[0].replace(/^[\d.,\s]+/, '')) ? 60 : 1) : null
+    const mins = typedMinutes(both, minutes)
     return { type: 'exercise', minutes: mins, kind: 'other', typeKey: other.type.key, name: other.type.label }
   }
 
