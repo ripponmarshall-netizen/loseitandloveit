@@ -165,7 +165,7 @@ export function MealBreakdownSheet({ date, meal = 'all', onClose, onEdit }) {
             className="btn secondary sm"
             onClick={() => {
               onClose()
-              openAdd({ meal: which === 'all' ? undefined : which })
+              openAdd({ date, meal: which === 'all' ? undefined : which })
             }}
           >
             <Icon name="plus" size={16} /> Add food

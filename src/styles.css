@@ -1,4 +1,6 @@
-/* Mimi: one design system.
+/* Mimi: one design system, two looks. This file is the structure and the
+   Classic look. Blossom, the pastel default, is src/blossom.css: it sits on top
+   and has its own rules for surfaces, colour and shape.
 
    Rules that keep every screen consistent (see CLAUDE.md):
    - Flat and typographic. Screens are one sheet of paper: sections are
@@ -63,6 +65,11 @@
   --carbs: #e0992e;
   --fat: #a45a7e;
   --water: #4a86d8;
+  /* Meals: parts of one day's calories, so shades of its ink */
+  --meal-breakfast: var(--kcal);
+  --meal-lunch: color-mix(in srgb, var(--kcal) 68%, var(--card));
+  --meal-dinner: color-mix(in srgb, var(--kcal) 42%, var(--card));
+  --meal-snack: color-mix(in srgb, var(--kcal) 22%, var(--card));
   /* Muted hues, for the few places that need several categories */
   --indigo: var(--tint);
   --purple: #66589c;
@@ -1024,6 +1031,7 @@ button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
 .stacked-bar i { display: block; flex-basis: 0; min-height: 0; }
 .stacked-bar i.empty { flex-grow: 1; background: var(--fill-2); }
 .stacked-label { font-size: 10.5px; color: var(--text-2); white-space: nowrap; letter-spacing: -0.01em; }
+@media (max-width: 340px) { .stacked-col:nth-child(odd) .stacked-label { visibility: hidden; } }
 
 /* One bar split by meal */
 .split-bar { display: flex; gap: 2px; height: 16px; margin: var(--sp-4) 0 var(--sp-2); border-radius: 3px; overflow: hidden; }
@@ -1474,6 +1482,8 @@ button.mimi-tip { cursor: pointer; }
   transition: opacity var(--dur-fast) var(--ease), transform 0.4s var(--spring);
 }
 .kb-open .tab-bar { opacity: 0; pointer-events: none; transform: translateY(24px); }
+/* Drawn by the Blossom look only (blossom.css) */
+.decor, .tab-bump, .pg-bow { display: none; }
 /* The mark over the current tab; it slides, and you can drag it along */
 .tab-lens { position: absolute; z-index: -1; top: -1px; left: 0; height: 2px; will-change: transform; }
 .tab-lens::before { content: ''; position: absolute; inset: 0 22%; background: var(--text); }

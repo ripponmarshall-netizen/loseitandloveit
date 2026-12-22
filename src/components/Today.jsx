@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../appContext.js'
-import { MEALS, MEAL_LABEL } from '../lib/meals.js'
+import { MEALS, MEAL_ICON, MEAL_LABEL } from '../lib/meals.js'
 import { entryTotals, exerciseAllowance, kcalLooksWrong, parseAmount, ringsClosed, sumEntries, validServings } from '../lib/calc.js'
 import { addDays, formatDayLabel, formatLongDate } from '../lib/dates.js'
 import { dailyNudge, glp1Plan } from '../lib/glp1.js'
@@ -10,11 +10,13 @@ import { LogDock } from './QuickLog.jsx'
 import { Avatar, CountUp, Icon, PageHeader, SectionTitle, Sheet, Stepper, useSheetClose } from './ui.jsx'
 import { ThisWeek, WeekRecapCard, useGoalCheer, useRecentLog } from './Motivation.jsx'
 import { MacroSplit } from './MealBreakdown.jsx'
+import { DayRing, MacroPills, PetalBurst, RingFigure, WeekStrip, greeting, useBlossom } from './Blossom.jsx'
 
 const fmt = (n) => Math.round(n).toLocaleString('en-GB')
 
 export default function Today() {
   const { store, date, setDate, today, targets, bumpData, openAdd, openSheet, openProgress, toast, profile, setTab } = useApp()
+  const blossom = useBlossom()
   const day = useDay(date)
   const [editing, setEditing] = useState(null)
   const [copying, setCopying] = useState(false)
@@ -93,11 +95,18 @@ export default function Today() {
     shownDate.current = date
   }
 
+  const avatar = (
+    <button className="head-avatar" aria-label="Your profile and settings" onClick={() => setTab('settings')}>
+      <Avatar profile={profile} size={blossom ? 48 : 38} />
+    </button>
+  )
+
   return (
     <div className="dashboard">
       <PageHeader
         title={formatDayLabel(date, today)}
-        eyebrow={isToday ? formatLongDate(date) : <button className="eyebrow eyebrow-link" onClick={() => setDate(today)}>Back to today</button>}
+        lead={blossom ? avatar : null}
+        eyebrow={isToday ? (blossom ? greeting(profile.display_name) : formatLongDate(date)) : <button className="eyebrow eyebrow-link" onClick={() => setDate(today)}>Back to today</button>}
       >
         <div className="day-nav">
           <button className="icon-btn" aria-label="Previous day" onClick={() => setDate(addDays(date, -1))}>
@@ -107,10 +116,10 @@ export default function Today() {
             <Icon name="right" />
           </button>
         </div>
-        <button className="head-avatar" aria-label="Your profile and settings" onClick={() => setTab('settings')}>
-          <Avatar profile={profile} size={38} />
-        </button>
+        {!blossom && avatar}
       </PageHeader>
+
+      {blossom && <WeekStrip recent={recent} date={date} today={today} onPick={setDate} />}
 
       <div key={date} className="day-swap" data-dir={dayDir.current || undefined}>
       <section>
@@ -119,17 +128,31 @@ export default function Today() {
           onClick={() => openSheet('meal', { date, meal: 'all', onEdit: setEditing })}
           aria-label={`${fmt(Math.abs(left))} kcal ${over ? 'over' : 'left'}: ${fmt(totals.calories)} eaten of ${fmt(target)}. Open the day’s nutrition breakdown`}
         >
-          <span className={`hero-line${over ? ' over' : ''}`}>
-            <span className="hero-big num"><CountUp value={Math.abs(left)} /></span>
-            <span className="hero-unit">{over ? 'kcal over' : 'kcal left'}</span>
-            {closed.calories && <span className="hero-check"><Icon name="check" size={15} strokeWidth={2.6} /></span>}
-          </span>
-          <DayLine meals={mealKcal} target={target} scale={scale} cheer={cheer.includes('calories')} />
-          <span className="hero-foot">
-            <span><b className="num">{fmt(totals.calories)}</b> eaten</span>
-            {burned > 0 && <span className="num">{allowance > 0 ? `+${fmt(allowance)} from exercise` : `${fmt(burned)} burned`}</span>}
-            <span><b className="num">{fmt(target)}</b> goal</span>
-          </span>
+          {blossom ? (
+            <>
+              <DayRing meals={mealKcal} target={target}>
+                <RingFigure left={left} over={over} done={closed.calories} eaten={fmt(totals.calories)} target={fmt(target)} />
+              </DayRing>
+              {burned > 0 && (
+                <span className="ring-burn num"><Icon name="flame" size={16} /> {allowance > 0 ? `+${fmt(allowance)} from exercise` : `${fmt(burned)} burned`}</span>
+              )}
+              {cheer.length > 0 && <PetalBurst />}
+            </>
+          ) : (
+            <>
+              <span className={`hero-line${over ? ' over' : ''}`}>
+                <span className="hero-big num"><CountUp value={Math.abs(left)} /></span>
+                <span className="hero-unit">{over ? 'kcal over' : 'kcal left'}</span>
+                {closed.calories && <span className="hero-check"><Icon name="check" size={15} strokeWidth={2.6} /></span>}
+              </span>
+              <DayLine meals={mealKcal} target={target} scale={scale} cheer={cheer.includes('calories')} />
+              <span className="hero-foot">
+                <span><b className="num">{fmt(totals.calories)}</b> eaten</span>
+                {burned > 0 && <span className="num">{allowance > 0 ? `+${fmt(allowance)} from exercise` : `${fmt(burned)} burned`}</span>}
+                <span><b className="num">{fmt(target)}</b> goal</span>
+              </span>
+            </>
+          )}
         </button>
         <div className="goal-cols">
           <Goal label="Protein" value={Math.round(totals.protein)} target={proteinTarget} unit="g" color="var(--protein)" done={closed.protein} onClick={openMacros} />
@@ -182,7 +205,8 @@ export default function Today() {
           {MEALS.map((meal, i) => {
             const list = entries.filter((e) => e.meal === meal)
             return (
-              <div key={meal} className={`meal-group${list.length ? '' : ' empty'}`}>
+              <div key={meal} className={`meal-group ${meal}${list.length ? '' : ' empty'}`} style={{ '--i': i }}>
+                {blossom && <span className="meal-icon" aria-hidden="true"><Icon name={MEAL_ICON[meal]} /></span>}
                 <div className="meal-row">
                   {list.length ? (
                     <button
@@ -211,6 +235,7 @@ export default function Today() {
                         {e.serving || (e.source === 'quick' ? 'Quick add' : '1 serving')}
                         {e.source === 'ai' && ' · AI estimate'}
                       </span>
+                      {blossom && <MacroPills totals={entryTotals(e)} />}
                     </span>
                     <span className="entry-kcal">{fmt(entryTotals(e).calories)}</span>
                   </button>
@@ -300,7 +325,7 @@ function Goal({ label, value, target, unit, color, frac, done = false, limit = f
         {over && <Icon name="up" size={13} strokeWidth={3} />}
       </span>
       <span className="goal-val num">{value}<small> {unit}</small></span>
-      <span className="goal-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
+      <span className="goal-bar" aria-hidden="true"><i style={{ width: `${pct}%`, '--p': pct }} /></span>
       <span className="goal-of num">of {target} {unit}</span>
     </button>
   )

@@ -31,7 +31,7 @@ const ExerciseSheet = named(() => import('./components/ExerciseSheet.jsx'), 'Exe
 const ExerciseLibrarySheet = named(() => import('./components/ExerciseSheet.jsx'), 'ExerciseLibrarySheet')
 import { Icon, PenguinFace, PenguinLoader } from './components/ui.jsx'
 import TabBar from './components/TabBar.jsx'
-import { applyFestive, applyTheme, readPrefs, writePrefs } from './lib/prefs.js'
+import { applyFestive, applyLook, applyTheme, readPrefs, writePrefs } from './lib/prefs.js'
 import { guessMeal } from './lib/quicklog.js'
 import { watchKeyboard } from './lib/viewport.js'
 import { buildMilestones } from './lib/milestones.js'
@@ -132,14 +132,13 @@ export default function App() {
   useEffect(() => watchKeyboard(), [])
 
   useEffect(() => {
-    applyTheme(prefs.theme)
+    applyLook(prefs.look)
+    applyTheme(prefs.theme, prefs.look)
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)')
-    const onChange = () => applyTheme(prefs.theme)
+    const onChange = () => applyTheme(prefs.theme, prefs.look)
     mq?.addEventListener?.('change', onChange)
     return () => mq?.removeEventListener?.('change', onChange)
-  }, [prefs.theme])
-
-  useEffect(() => applyFestive(prefs.christmas), [prefs.christmas])
+  }, [prefs.theme, prefs.look])
 
   const setPrefs = useCallback((patch) => {
     setPrefsState((p) => {
@@ -305,6 +304,7 @@ export default function App() {
     [profile, currentWeight],
   )
   const today = useMemo(() => logicalToday(profile?.day_start_hour ?? 0, new Date(clock)), [profile, clock])
+  useEffect(() => applyFestive(prefs.christmas), [prefs.christmas, today]) // the season ends while the app is open, too
 
   // A weigh-in that moves the trend past a milestone gets a cheer straight away.
   // The baseline resets when the plan (start, goal, units) changes, so editing
@@ -387,7 +387,8 @@ export default function App() {
   const setDate = useCallback((d) => setSelectedDate(d === today ? null : d), [today])
   const bumpData = useCallback(() => setDataVersion((v) => v + 1), [])
   const openAdd = useCallback(
-    (opts = {}) => openSheet('food', { date, ...opts, meal: opts.meal || (date === today ? guessMeal() : 'dinner') }),
+    // The meal goes with the day being logged, which isn't always the one on screen (Mimi's tips log to today).
+    (opts = {}) => openSheet('food', { date, ...opts, meal: opts.meal || ((opts.date ?? date) === today ? guessMeal() : 'dinner') }),
     [openSheet, date, today],
   )
   const clearCoachAsk = useCallback(() => setCoachAsk(null), [])
@@ -487,6 +488,8 @@ export default function App() {
   return (
     <AppCtx.Provider value={ctx}>
       <main className={`app${store && profile ? '' : ' bare'}`}>{body}</main>
+      {/* Blossom's paper flowers behind the title; they turn and change colour with the tab. */}
+      <div className="decor" data-tab={store && profile ? tab : 'welcome'} aria-hidden="true" />
       {/* Christmas snow: shown only while :root.festive is set (styles.css). */}
       <div className="snow" aria-hidden="true" />
       {toastMsg && (

@@ -138,6 +138,8 @@ export default function TabBar({ tab, setTab, onLog }) {
       onPointerCancel={(e) => endDrag(e, true)}
     >
       <span ref={lensRef} className="tab-lens" aria-hidden="true" />
+      {/* Blossom: the bar swells up around the + button */}
+      <svg className="tab-bump" viewBox="0 0 132 34" aria-hidden="true"><path d="M0 34C20 34 22 26 30 16C39 5 50 0 66 0S93 5 102 16C110 26 112 34 132 34Z" /></svg>
       {TABS.map((t) => {
         const on = t.id === tab
         return (

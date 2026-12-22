@@ -4,7 +4,10 @@ import { APPETITE, ENERGY, MOOD_BY_V, MOODS, SYMPTOMS } from '../data/glp1.js'
 import { BOTTLE_ML, GLASS_ML, formatWater, glp1Plan, waterTargetMl } from '../lib/glp1.js'
 import { displayWeight, inputToKg, isValidWeightKg, weightUnit, weightValue } from '../lib/calc.js'
 import { addDays, formatDayLabel, formatTime, logTimeToIso, timeInputValue, timeMs } from '../lib/dates.js'
+import { useDay } from '../lib/useDay.js'
 import { Chevron, Icon, Segmented, Sheet, useSheetClose } from './ui.jsx'
+
+const MAX_WATER_ML = 15000 // the table's limit for one day
 
 /** The day's water goal from the profile and current weight. */
 export function useWaterTarget() {
@@ -21,13 +24,17 @@ export function useWater(date, daily) {
   const { store, bumpData, toast } = useApp()
   const saved = Number(daily?.water_ml) || 0
   const [ml, setMl] = useState(saved)
-  const pending = useRef(null) // { date, value } waiting to be saved
+  // Taps not saved yet: { date, delta }. The difference, not a total: this
+  // screen's total can be out of date (another tap still saving, or a sync),
+  // so the store adds it to what the day holds by then.
+  const pending = useRef(null)
   const timer = useRef()
+  const shown = (delta) => Math.max(0, Math.min(MAX_WATER_ML, saved + delta))
 
   useEffect(() => {
     // A tap still waiting for another day is saved to that day, not shown on this one.
-    if (pending.current?.date === date) return
-    setMl(saved)
+    setMl(shown(pending.current?.date === date ? pending.current.delta : 0))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved, date])
 
   const flush = useRef()
@@ -35,35 +42,27 @@ export function useWater(date, daily) {
     const p = pending.current
     if (p == null) return
     clearTimeout(timer.current)
+    pending.current = null
     try {
       // The day the taps were made on, even if the screen has moved to another day since.
-      await store.saveDailyLog(p.date, { water_ml: p.value })
+      await store.addWater(p.date, p.delta)
       bumpData()
     } catch (e) {
       toast(e.message, 'error')
-      if (p.date === date) setMl(saved)
-    } finally {
-      if (pending.current === p) pending.current = null
+      if (p.date === date) setMl(shown(pending.current?.delta || 0))
     }
   }
   // Closing the sheet straight after a tap still saves it.
-  useEffect(
-    () => () => {
-      if (pending.current != null) {
-        clearTimeout(timer.current)
-        flush.current()
-      }
-    },
-    [],
-  )
+  useEffect(() => () => flush.current(), [])
 
   function add(delta) {
-    // Taps for another day still waiting: save those first, then start from this day's amount.
+    // Taps for another day still waiting: save those first.
     if (pending.current && pending.current.date !== date) flush.current()
-    const base = pending.current?.date === date ? pending.current.value : ml
-    const next = Math.max(0, Math.min(15000, base + delta))
-    pending.current = { date, value: next }
-    setMl(next)
+    const next = Math.max(0, Math.min(MAX_WATER_ML, ml + delta))
+    if (next === ml) return
+    // A quick double tap can land before React has re-rendered with the first.
+    pending.current = { date, delta: (pending.current?.delta || 0) + (next - ml) }
+    setMl((m) => Math.max(0, Math.min(MAX_WATER_ML, m + delta)))
     clearTimeout(timer.current)
     timer.current = setTimeout(() => flush.current(), 450)
   }
@@ -73,7 +72,9 @@ export function useWater(date, daily) {
 export function WaterSheet({ date, daily, onClose }) {
   const { today } = useApp()
   const target = useWaterTarget()
-  const { ml, add } = useWater(date, daily)
+  // `daily` is the day as it was when the sheet opened; the live one replaces it.
+  const live = useDay(date)
+  const { ml, add } = useWater(date, live ? live.daily : daily)
   const [sheetRef, dismiss] = useSheetClose(onClose)
   const pct = Math.min(1, ml / target)
   const glasses = Math.round(ml / GLASS_ML)
@@ -146,10 +147,13 @@ export function MoodSheet({ date, daily, onClose, initialMood }) {
   // Only once the check-ins have loaded (and loaded fine), or it would stand in for real ones.
   const list = moods?.length ? moods : moods && !moodError && daily?.mood ? [{ id: 'legacy', mood: daily.mood, energy: daily.energy, legacy: true }] : []
 
-  const dayChanged =
-    (appetite ?? null) !== (daily?.appetite ?? null) ||
-    note.trim() !== (daily?.note || '') ||
-    [...symptoms].sort().join() !== [...(daily?.symptoms || [])].sort().join()
+  // Only what was changed here is saved, so a sync that lands while the sheet
+  // is open isn't undone by the answers it opened with.
+  const patch = {}
+  if ((appetite ?? null) !== (daily?.appetite ?? null)) patch.appetite = appetite
+  if (note.trim() !== (daily?.note || '')) patch.note = note.trim() || null
+  if ([...symptoms].sort().join() !== [...(daily?.symptoms || [])].sort().join()) patch.symptoms = symptoms
+  const dayChanged = Object.keys(patch).length > 0
 
   const toggle = (id) => setSymptoms((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
 
@@ -163,7 +167,7 @@ export function MoodSheet({ date, daily, onClose, initialMood }) {
       if (mood != null) {
         await store.addMood(date, { mood, energy, logged_at: loggedAt })
       }
-      if (dayChanged) await store.saveDailyLog(date, { appetite, symptoms, note: note.trim() || null })
+      if (dayChanged) await store.saveDailyLog(date, patch)
       bumpData()
       toast(mood != null ? `Feeling ${MOOD_BY_V[mood].label.toLowerCase()}, saved` : 'Check-in saved')
       dismiss()

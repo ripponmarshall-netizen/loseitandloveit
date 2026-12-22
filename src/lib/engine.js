@@ -752,6 +752,16 @@ export function createEngine({ initial, persist, onWrite = () => {}, profileId =
       return copy(row)
     },
     /**
+     * Add (or take off) water on top of whatever the day holds now, so taps
+     * from two places, or a sync in between, never overwrite each other.
+     */
+    async addWater(log_date, ml) {
+      const have = Number(db.daily_logs.find((l) => l.log_date === log_date)?.water_ml) || 0
+      const row = upsertDaily(log_date, { water_ml: have + (Number(ml) || 0) })
+      save()
+      return copy(row)
+    },
+    /**
      * Sleep and steps for many days at once (an Apple Health import), saved
      * once. Only the figures given are changed, so a day's water and mood
      * stay as they are, and importing the same export again changes nothing.

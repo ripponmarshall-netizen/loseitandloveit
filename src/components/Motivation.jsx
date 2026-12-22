@@ -10,6 +10,7 @@ import {
 import { addDays, formatShortDate, parseISODate } from '../lib/dates.js'
 import { buildMilestones, milestoneProgress } from '../lib/milestones.js'
 import { milestoneText } from './Milestones.jsx'
+import { useBlossom } from './Blossom.jsx'
 import { CardHeader, Icon } from './ui.jsx'
 
 const fmt = (n) => Math.round(n).toLocaleString('en-GB')
@@ -67,6 +68,7 @@ function targetFor(date, workouts, targets, eatbackPct) {
  */
 export function ThisWeek({ recent, date }) {
   const { today, series, weights, profile, units, openProgress } = useApp()
+  const blossom = useBlossom()
   const balance = useWeekBalance(recent, date)
   const startKg = Number(profile.start_weight_kg)
   const goalKg = Number(profile.goal_weight_kg)
@@ -134,6 +136,7 @@ export function ThisWeek({ recent, date }) {
         onClick={() => openProgress('awards')}
         aria-label={`${title}. ${sub}. ${loggedThisWeek} of the last 7 days logged. Open milestones and awards.`}
       >
+        {blossom && <span className="streak-bloom num" aria-hidden="true">{n || <Icon name="heart" />}</span>}
         <span className="week-text">
           <span className="week-title">{title}</span>
           <span className="week-sub">{sub}</span>

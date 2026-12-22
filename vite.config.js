@@ -31,5 +31,6 @@ export default defineConfig({
   base: './',
   define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version) },
   plugins: [react(), splash(), serviceWorker()],
-  build: { target: 'es2020', chunkSizeWarningLimit: 700 },
+  // cssTarget: nesting in blossom.css is written out flat, so older iPhones get the theme too.
+  build: { target: 'es2020', cssTarget: 'safari16', chunkSizeWarningLimit: 700 },
 })

@@ -312,7 +312,12 @@ export default function Settings() {
         </ListSection>
       )}
 
-      <ListSection header="Appearance">
+      <ListSection header="Appearance" footer="Blossom is pastel and playful; Classic is plain and flat. Kept on this phone.">
+        <div className="list-row">
+          <div className="row-full">
+            <Segmented label="Look" value={prefs.look === 'classic' ? 'classic' : 'blossom'} onChange={(look) => setPrefs({ look })} options={[['blossom', 'Blossom'], ['classic', 'Classic']]} />
+          </div>
+        </div>
         <div className="list-row">
           <div className="row-full">
             <Segmented label="Appearance" value={prefs.theme} onChange={(t) => setPrefs({ theme: t })} options={[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']]} />
