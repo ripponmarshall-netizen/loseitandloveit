@@ -21,6 +21,14 @@ const hat = (flip = false) => `
       <circle class="pg-fur" cx="130" cy="59" r="6"/>
     </g>`
 
+// Mimi's bow, in the Blossom look (blossom.css); the Santa hat takes its place at Christmas.
+const bow = `
+    <g class="pg-bow" transform="rotate(16 124 58)">
+      <path d="M124 58C116 46 102 44 101 52C100 58 100 62 102 66C105 72 117 69 124 58Z"/>
+      <path d="M124 58C132 46 146 44 147 52C148 58 148 62 146 66C143 72 131 69 124 58Z"/>
+      <circle class="pg-knot" cx="124" cy="58" r="6"/>
+    </g>`
+
 const body = `
     <path class="pg-body" d="M100 52c30 0 46 26 48 60 2 34-16 60-48 60s-50-26-48-60c2-34 18-60 48-60z"/>
     <ellipse class="pg-white" cx="100" cy="128" rx="32" ry="40"/>`
@@ -43,7 +51,7 @@ export const PENGUIN_WORKOUT = `<svg class="pg pg-workout" viewBox="0 0 200 200"
     <path class="pg-band" d="M71 67c16-11 42-11 58 0l-2 7c-16-9-38-9-54 0z"/>
     <path class="pg-band" d="M127 69l14-7-1 11z"/>
     <path class="pg-drop" d="M146 62c3 5 5 8 5 11a5 5 0 0 1-10 0c0-3 2-6 5-11z"/>
-    ${hat()}
+    ${hat()}${bow}
   </g>
 </svg>`
 
@@ -55,7 +63,7 @@ export const PENGUIN_THINKING = `<svg class="pg pg-thinking" viewBox="0 0 200 20
   <g class="pg-sway">
     <path class="pg-body" d="M56 110c-10 14-12 34-4 46 3 4 9 2 9-3 0-14 2-28 6-40z"/>
     ${body}
-    <g class="pg-head">${face()}${hat(true)}</g>
+    <g class="pg-head">${face()}${hat(true)}${bow}</g>
     <path class="pg-body pg-chin" d="M141 104C152 120 134 128 112 106C106 100 110 93 116 95C124 98 133 99 141 104Z"/>
   </g>
   <g class="pg-bubbles">
@@ -76,6 +84,11 @@ export const PENGUIN_FACE = `<svg class="pg pg-face" viewBox="0 0 40 40" aria-hi
   <circle class="pg-glint" cx="16.7" cy="17.7" r="0.7"/><circle class="pg-glint" cx="24.7" cy="17.7" r="0.7"/>
   <circle class="pg-cheek" cx="12.6" cy="22" r="1.9"/><circle class="pg-cheek" cx="27.4" cy="22" r="1.9"/>
   <path class="pg-beak" d="M17.4 21.4h5.2l-2.6 3.4z"/>
+  <g class="pg-bow" transform="rotate(20 29 6)">
+    <path d="M29 6C26 1 20.500 .4 20.200 3.600C20 5.600 20 6.800 20.600 8.400C21.800 11 26.600 10 29 6Z"/>
+    <path d="M29 6C32 1 37.500 .4 37.800 3.600C38 5.600 38 6.800 37.400 8.400C36.200 11 31.400 10 29 6Z"/>
+    <circle class="pg-knot" cx="29" cy="6" r="2.400"/>
+  </g>
   <g class="pg-xmas">
     <path class="pg-hat" d="M9 10C9 4.5 14 1.2 20.5 1.2C27 1.2 31.5 3.8 33.6 8.2L30.6 9.2C30 7.8 29 7 28 6.6C29.6 7.8 30.6 9 31 10Z"/>
     <rect class="pg-fur" x="7.4" y="8.2" width="25.2" height="5.2" rx="2.6"/>

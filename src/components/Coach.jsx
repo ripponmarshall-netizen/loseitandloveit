@@ -126,10 +126,12 @@ export default function Coach({ active = true }) {
     )
   }
 
-  async function send(text) {
+  // `typed`: it came from the message box. A suggestion or a question from
+  // another tab leaves whatever is half-written there alone.
+  async function send(text, typed = false) {
     const question = text.trim()
     if (!question || busy) return
-    setInput('')
+    if (typed) setInput('')
     stickRef.current = true
     setBusy(true)
     setStatus('Mimi is thinking…')
@@ -138,7 +140,7 @@ export default function Coach({ active = true }) {
     try {
       saved = await store.addCoachMessage({ role: 'user', content: question })
     } catch (e) {
-      setInput(question) // nothing was sent: give the text back
+      if (typed) setInput(question) // nothing was sent: give the text back
       toast(e.message, 'error')
       setBusy(false)
       return
@@ -269,7 +271,7 @@ export default function Coach({ active = true }) {
           className="composer"
           onSubmit={(e) => {
             e.preventDefault()
-            send(input)
+            send(input, true)
           }}
         >
           <div className="composer-inner">
@@ -283,7 +285,7 @@ export default function Coach({ active = true }) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) {
                   e.preventDefault()
-                  send(input)
+                  send(input, true)
                 }
               }}
             />

@@ -7,6 +7,7 @@ const KEY = 'lili:prefs'
 
 export const DEFAULT_PREFS = {
   theme: 'system', // 'system' | 'light' | 'dark'
+  look: 'blossom', // 'blossom' (pastel, src/blossom.css) | 'classic' (flat ink, styles.css alone)
   christmas: true, // snow and Mimi's Santa hat, 1 Dec to 6 Jan
   usda: true, // USDA FoodData Central
   off: true, // Open Food Facts
@@ -30,13 +31,20 @@ export function writePrefs(prefs) {
   }
 }
 
+// The browser's own bars, to match --bg in styles.css and blossom.css.
+const BAR = { blossom: { light: '#fdf4ec', dark: '#1c1420' }, classic: { light: '#ffffff', dark: '#0c1120' } }
+
+export function applyLook(look) {
+  document.documentElement.dataset.look = look === 'classic' ? 'classic' : 'blossom'
+}
+
 // index.html runs the same logic inline before first paint (no flash).
-export function applyTheme(theme) {
+export function applyTheme(theme, look) {
   const root = document.documentElement
   if (theme === 'light' || theme === 'dark') root.dataset.theme = theme
   else delete root.dataset.theme
   const dark = theme === 'dark' || (theme !== 'light' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#0c1120' : '#ffffff'))
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', BAR[look === 'classic' ? 'classic' : 'blossom'][dark ? 'dark' : 'light']))
 }
 
 // Christmas touches (styles.css, :root.festive). index.html runs the same

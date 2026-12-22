@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './styles.css'
+import './blossom.css'
 import { SPRINGS, springEasing } from './lib/spring.js'
 
 // Real spring curves for CSS (styles.css keeps cubic-bezier fallbacks for

@@ -778,3 +778,29 @@ test('backups bring plans back once, with only one active', async () => {
   assert.equal(plans.filter((x) => x.status === 'active').length, 1)
   assert.equal((await b.activePlan()).title, 'Mine')
 })
+
+test('water is added to what the day holds now, so two places logging at once both count', async () => {
+  const engine = createEngine({ persist() {} })
+  assert.equal((await engine.addWater('2026-11-10', 250)).water_ml, 250) // first of the day makes the row
+  await engine.saveDailyLog('2026-11-10', { water_ml: 1250, symptoms: ['nausea'] }) // a sync, or another screen
+  await engine.addWater('2026-11-10', 500)
+  const [day] = await engine.listDailyLogs('2026-11-10', '2026-11-10')
+  assert.equal(day.water_ml, 1750)
+  assert.deepEqual(day.symptoms, ['nausea'])
+  assert.equal((await engine.addWater('2026-11-10', -5000)).water_ml, 0) // never below nothing
+  assert.equal((await engine.addWater('2026-11-10', 99999)).water_ml, 15000) // the table's limit
+  await assert.rejects(engine.addWater('', 250), /date/)
+})
+
+test('water added offline reaches the account once, as the day total', async () => {
+  const remote = fakeRemote()
+  const { engine, sync } = setup({ remote })
+  await sync.pull({ full: true })
+  remote.online = false
+  await engine.addWater('2026-11-10', 250)
+  await engine.addWater('2026-11-10', 500)
+  remote.online = true
+  assert.equal(await sync.flush(), true)
+  assert.equal(remote.tables.daily_logs.length, 1)
+  assert.equal(remote.tables.daily_logs[0].water_ml, 750)
+})

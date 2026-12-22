@@ -47,7 +47,6 @@ function useQuickLog(date, { onDone } = {}) {
       onDone?.() // the + sheet closes, as it does for everything else (the water still saves)
       return
     }
-    setText('')
     // "85 kg" typed by someone who weighs in pounds (or the other way round).
     const kg = p.type === 'weight' && p.unit ? (p.unit === 'kg' ? p.value : lbToKg(p.value)) : null
     if (kg != null && isToday && isValidWeightKg(kg)) {
@@ -56,12 +55,14 @@ function useQuickLog(date, { onDone } = {}) {
         await store.addWeight({ log_date: today, weight_kg: Math.round(kg * 100) / 100 })
         await reloadWeights()
         toast('Weight saved')
+        setText('')
         onDone?.()
       } catch (err) {
-        toast(err.message, 'error')
+        toast(err.message, 'error') // what was typed stays, to try again
       }
       return
     }
+    setText('')
     if (p.type === 'weight') {
       // The sheet's field is in the user's units, so convert what was typed.
       const value = kg != null ? Math.round(weightValue(kg, units) * 10) / 10 : p.value
@@ -182,7 +183,7 @@ export function LogDock({ date, onDone, autoFocus = false }) {
       <QuickLogField q={q} autoFocus={autoFocus} placeholder={mode === 'cloud' ? 'What did you eat or do?' : 'Patty, 2 glasses water…'} />
       <div className="dock-row">
         {items.map((it) => (
-          <button key={it.id} type="button" className={`dock-item${it.done ? ' done' : ''}${it.alert ? ' alert' : ''}`} onClick={it.onClick} aria-label={it.aria}>
+          <button key={it.id} type="button" data-id={it.id} className={`dock-item${it.done ? ' done' : ''}${it.alert ? ' alert' : ''}`} onClick={it.onClick} aria-label={it.aria}>
             <span className="dock-label"><Icon name={it.done && it.id !== 'mood' ? 'check' : it.icon} strokeWidth={it.done && it.id !== 'mood' ? 2.4 : 1.6} />{it.label}</span>
             <span className={`dock-value num ellipsis${it.value === '—' ? ' none' : ''}`}>
               {it.value === '—' ? 'Log' : it.value}
