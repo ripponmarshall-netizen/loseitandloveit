@@ -7,6 +7,7 @@ import * as S from '../lib/session.js'
 import { clearDraft, readDraft, uidOf, writeDraft } from '../lib/sessionDraft.js'
 import { buzz, createBeeper, keepAwake } from '../lib/workoutDevice.js'
 import { ExerciseSheet, ExThumb, FigurePanel, SwapSheet, targetText } from './ExerciseSheet.jsx'
+import { IconSwap, Tick } from './Motion.jsx'
 import { Icon, Screen, Sheet, useSheetClose } from './ui.jsx'
 
 const mmss = (sec) => {
@@ -125,7 +126,7 @@ function FinishPanel({ s, units, onEdit, onSave, busy }) {
   return (
     <div className="sess-finish">
       <div className="center mb-4">
-        <span className="finish-badge" aria-hidden="true"><Icon name="check" strokeWidth={3} /></span>
+        <span className="finish-badge" aria-hidden="true"><Tick strokeWidth={3} /></span>
         <h1 className="m-0">Session done</h1>
         <p className="muted m-0">{sum.setsDone} sets · {Math.round(sum.durationMin)} min</p>
       </div>
@@ -461,11 +462,11 @@ export function SessionScreen({ draft, back, onClose }) {
   const action = saved || s.status === 'done' ? null : (
     <div className="row">
       <button type="button" className="icon-btn quiet" aria-label={sound ? 'Mute beeps' : 'Turn beeps on'} onClick={() => setSound((v) => !v)}>
-        <Icon name={sound ? 'volume' : 'mute'} />
+        <IconSwap on={!sound} a="volume" b="mute" />
       </button>
       {s.startedAt && (
         <button type="button" className="icon-btn quiet" aria-label={s.pausedAt ? 'Resume' : 'Pause'} onClick={() => update((x, n) => (x.pausedAt ? S.resume(x, n) : S.pause(x, n)))}>
-          <Icon name={s.pausedAt ? 'play' : 'pause'} />
+          <IconSwap on={!!s.pausedAt} a="pause" b="play" />
         </button>
       )}
     </div>

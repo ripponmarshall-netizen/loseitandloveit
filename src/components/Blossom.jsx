@@ -5,7 +5,8 @@ import { addDays, formatDayLabel, parseISODate } from '../lib/dates.js'
 import { isLoggedDay, weekStart } from '../lib/calc.js'
 import { MEALS, MEAL_ICON } from '../lib/meals.js'
 import { RING, ringArcs } from '../lib/ring.js'
-import { CountUp, Icon } from './ui.jsx'
+import { BigNumber, TextSwap, Tick } from './Motion.jsx'
+import { Icon } from './ui.jsx'
 
 export const useBlossom = () => useApp().prefs.look !== 'classic'
 
@@ -59,10 +60,10 @@ export function DayRing({ meals, target, children }) {
 export function RingFigure({ left, over, eaten, target, done }) {
   return (
     <>
-      <span className={`ring-num num${over ? ' over' : ''}`}><CountUp value={Math.abs(left)} /></span>
+      <span className={`ring-num num${over ? ' over' : ''}`}><BigNumber value={Math.abs(left)} /></span>
       <span className="ring-unit">
-        {done && <Icon name="check" size={15} strokeWidth={2.6} />}
-        {over ? 'kcal over' : 'kcal left'}
+        {done && <Tick size={15} strokeWidth={2.6} />}
+        <TextSwap text={over ? 'kcal over' : 'kcal left'} />
       </span>
       <span className="ring-of num">{eaten} of {target}</span>
     </>

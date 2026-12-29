@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useApp } from '../appContext.js'
 import { MEALS, MEAL_ICON, MEAL_LABEL } from '../lib/meals.js'
 import { entryTotals, exerciseAllowance, kcalLooksWrong, parseAmount, ringsClosed, sumEntries, validServings } from '../lib/calc.js'
@@ -11,6 +11,7 @@ import { Avatar, CountUp, Icon, PageHeader, SectionTitle, Sheet, Stepper, useShe
 import { ThisWeek, WeekRecapCard, useGoalCheer, useRecentLog } from './Motivation.jsx'
 import { MacroSplit } from './MealBreakdown.jsx'
 import { DayRing, MacroPills, PetalBurst, RingFigure, WeekStrip, greeting, useBlossom } from './Blossom.jsx'
+import { BigNumber, Digits, Rows, TextSwap, Tick } from './Motion.jsx'
 
 const fmt = (n) => Math.round(n).toLocaleString('en-GB')
 
@@ -85,7 +86,6 @@ export default function Today() {
   // One stretch of the day line per meal, as a share of the target (or of what was eaten, once over).
   const scale = Math.max(target, totals.calories) || 1
   const mealKcal = MEALS.map((m) => sumEntries((entries || []).filter((e) => e.meal === m)).calories)
-  const fresh = useFreshIds(entries, date)
 
   // Stepping between days slides the day in from the side you moved towards.
   const shownDate = useRef(date)
@@ -141,9 +141,9 @@ export default function Today() {
           ) : (
             <>
               <span className={`hero-line${over ? ' over' : ''}`}>
-                <span className="hero-big num"><CountUp value={Math.abs(left)} /></span>
-                <span className="hero-unit">{over ? 'kcal over' : 'kcal left'}</span>
-                {closed.calories && <span className="hero-check"><Icon name="check" size={15} strokeWidth={2.6} /></span>}
+                <span className="hero-big num"><BigNumber value={Math.abs(left)} /></span>
+                <span className="hero-unit"><TextSwap text={over ? 'kcal over' : 'kcal left'} /></span>
+                {closed.calories && <span className="hero-check"><Tick size={15} strokeWidth={2.6} /></span>}
               </span>
               <DayLine meals={mealKcal} target={target} scale={scale} cheer={cheer.includes('calories')} />
               <span className="hero-foot">
@@ -170,7 +170,7 @@ export default function Today() {
           />
         </div>
         {allClosed && isToday && (
-          <p className="all-closed-note"><Icon name="check" size={18} strokeWidth={2} /> Calories, protein and water all on target.</p>
+          <p className="all-closed-note"><Tick size={18} strokeWidth={2} /> Calories, protein and water all on target.</p>
         )}
       </section>
 
@@ -215,7 +215,7 @@ export default function Today() {
                       aria-label={`${MEAL_LABEL[meal]} nutrition: ${fmt(mealKcal[i])} kcal`}
                     >
                       <span className="label headline">{MEAL_LABEL[meal]}</span>
-                      <span className="value num">{mealKcal[i] > 0 ? fmt(mealKcal[i]) : ''}</span>
+                      <span className="value num">{mealKcal[i] > 0 ? <Digits quiet text={fmt(mealKcal[i])} value={mealKcal[i]} /> : ''}</span>
                     </button>
                   ) : (
                     <button className="meal-open" tabIndex={-1} aria-hidden="true" onClick={() => openAdd({ meal })}>
@@ -226,20 +226,22 @@ export default function Today() {
                     <Icon name="plus" />
                   </button>
                 </div>
-                {list.map((e) => (
-                  <button key={e.id} className={`entry-row${fresh.has(e.id) ? ' fresh' : ''}`} onClick={() => setEditing(e)}>
-                    <span className="label">
-                      <span className="ellipsis d-block">{e.name}</span>
-                      <span className="sub ellipsis">
-                        {Number(e.servings) !== 1 && `${Number(e.servings)} × `}
-                        {e.serving || (e.source === 'quick' ? 'Quick add' : '1 serving')}
-                        {e.source === 'ai' && ' · AI estimate'}
+                <Rows items={list}>
+                  {(e) => (
+                    <button className="entry-row" onClick={() => setEditing(e)}>
+                      <span className="label">
+                        <span className="ellipsis d-block">{e.name}</span>
+                        <span className="sub ellipsis">
+                          {Number(e.servings) !== 1 && `${Number(e.servings)} × `}
+                          {e.serving || (e.source === 'quick' ? 'Quick add' : '1 serving')}
+                          {e.source === 'ai' && ' · AI estimate'}
+                        </span>
+                        {blossom && <MacroPills totals={entryTotals(e)} />}
                       </span>
-                      {blossom && <MacroPills totals={entryTotals(e)} />}
-                    </span>
-                    <span className="entry-kcal">{fmt(entryTotals(e).calories)}</span>
-                  </button>
-                ))}
+                      <span className="entry-kcal">{fmt(entryTotals(e).calories)}</span>
+                    </button>
+                  )}
+                </Rows>
               </div>
             )
           })}
@@ -255,32 +257,9 @@ export default function Today() {
       )}
       </div>
 
-      {editing && <EditEntry entry={editing} onClose={() => setEditing(null)} />}
+      {editing && <EditEntry key={editing.id} entry={editing} onClose={() => setEditing(null)} />}
     </div>
   )
-}
-
-/**
- * Entries that just appeared on the day being shown (added, copied or brought
- * back by Undo), so they can flash once. Opening a day never counts as new.
- */
-function useFreshIds(entries, date) {
-  const [fresh, setFresh] = useState(() => new Set())
-  const prev = useRef(null)
-  const timer = useRef()
-  useEffect(() => {
-    if (!entries) return
-    const before = prev.current
-    prev.current = { date, ids: new Set(entries.map((e) => e.id)) }
-    if (!before || before.date !== date) return
-    const added = entries.filter((e) => !before.ids.has(e.id)).map((e) => e.id)
-    if (!added.length) return
-    setFresh(new Set(added))
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setFresh(new Set()), 1800)
-  }, [entries, date])
-  useEffect(() => () => clearTimeout(timer.current), [])
-  return fresh
 }
 
 const formatLitres = (ml) => {
@@ -321,10 +300,10 @@ function Goal({ label, value, target, unit, color, frac, done = false, limit = f
     <button type="button" className={`goal-col${over ? ' over' : ''}`} style={{ '--c': color }} onClick={onClick} aria-label={aria}>
       <span className="goal-label">
         {label}
-        {done && <Icon name="check" size={13} strokeWidth={3} />}
+        {done && <Tick size={13} strokeWidth={3} />}
         {over && <Icon name="up" size={13} strokeWidth={3} />}
       </span>
-      <span className="goal-val num">{value}<small> {unit}</small></span>
+      <span className="goal-val num"><Digits quiet text={value} value={Number(value)} /><small> {unit}</small></span>
       <span className="goal-bar" aria-hidden="true"><i style={{ width: `${pct}%`, '--p': pct }} /></span>
       <span className="goal-of num">of {target} {unit}</span>
     </button>

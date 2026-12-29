@@ -13,3 +13,4 @@
 - The Anthropic API key must only ever live in Supabase Edge Function secrets. Never call the Claude API from the browser.
 - `src/lib/calc.js` holds the maths. Keep it pure and add tests in `tests/calc.test.js` for any change.
 - The water in the water sheet is `src/lib/water.js` (WebGL, no imports), shared as an identical copy with the Soft Habits app (repo SoftHabitTracker). Don't edit it for Mimi alone: colours are the `--water-*` tokens and everything Mimi-specific is in `src/components/WaterTank.jsx`.
+- Things that change in place (a number, a row, a button's words, a tick) use `src/components/Motion.jsx`: `BigNumber`, `Digits`, `Rows`, `TextSwap`, `IconSwap`, `Tick`. What moves is worked out in `src/lib/motion.js` (pure, tested); the motion is in the "changes in place" part of `styles.css`, on the shared springs and durations, with no blur. Some ideas come from the free transitions at transitions.dev: keep the note naming them, and don't add their Pro ones.

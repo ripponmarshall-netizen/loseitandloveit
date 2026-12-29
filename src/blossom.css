@@ -567,11 +567,12 @@
   & .meal-add svg { transition: transform var(--dur-slow) var(--spring-bouncy); }
   & .meal-add:active svg { transform: rotate(90deg); }
   & .entry-row { width: 100%; margin: 0; padding: 12px 18px; }
-  & .entry-row + .entry-row { border-top: 1px solid var(--sep); }
+  & .row-clip { margin: 0; padding: 0; }
+  & .row-fold + .row-fold .entry-row { border-top: 1px solid var(--sep); }
   & .entry-row .label { font-weight: 500; }
   & .entry-row .sub { margin-top: 1px; }
   & .entry-kcal { font-size: 17px; font-weight: 660; }
-  & .entry-row.fresh { animation: entry-flash 1.6s var(--ease), entry-pop 0.5s var(--spring-bouncy); }
+  & .in .entry-row { animation: entry-flash 1.6s var(--ease) var(--settle) backwards, entry-pop 0.5s var(--spring-bouncy) var(--settle) backwards; }
   & .macro-pills { display: flex; gap: 5px; margin-top: 7px; }
   & .macro-pills span { padding: 1px 9px; border-radius: var(--r-full); font-family: var(--font-display); font-size: 13px; line-height: 19px; font-weight: 640; background: var(--soft-mint); }
   & .macro-pills .carbs { background: var(--soft-butter); }

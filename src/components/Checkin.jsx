@@ -6,6 +6,7 @@ import { displayWeight, inputToKg, isValidWeightKg, weightUnit, weightValue } fr
 import { addDays, formatDayLabel, formatTime, logTimeToIso, timeInputValue, timeMs } from '../lib/dates.js'
 import { useDay } from '../lib/useDay.js'
 import { Chevron, CountUp, Icon, Segmented, Sheet, useSheetClose } from './ui.jsx'
+import { TextSwap } from './Motion.jsx'
 import { WaterTank } from './WaterTank.jsx'
 
 const MAX_WATER_ML = 15000 // the table's limit for one day
@@ -266,7 +267,7 @@ export function MoodSheet({ date, daily, onClose, initialMood }) {
             aria-pressed={symptoms.includes(s.id)}
             onClick={() => toggle(s.id)}
           >
-            {symptoms.includes(s.id) && <Icon name="check" size={14} strokeWidth={3} />} {s.label}
+            <span className="chip-tick" aria-hidden="true"><Icon name="check" size={14} strokeWidth={3} /></span>{s.label}
           </button>
         ))}
       </div>
@@ -282,7 +283,7 @@ export function MoodSheet({ date, daily, onClose, initialMood }) {
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Slept badly, busy day at work…" maxLength={1000} />
       </label>
       <button className="btn block" disabled={busy} onClick={save}>
-        {mood != null ? 'Save check-in' : dayChanged ? 'Save' : 'Done'}
+        <TextSwap text={mood != null ? 'Save check-in' : dayChanged ? 'Save' : 'Done'} />
       </button>
       <p className="list-footer mt-3">Check in as often as you like. Your latest mood is the one shown for the day.</p>
     </Sheet>
