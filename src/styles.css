@@ -9,7 +9,8 @@
    - Colour means something or it isn't there. Ink (--tint) for actions and for
      calories and weight; the beak orange (--accent) for "now" and streaks;
      --good and --over for on target and past it; protein, carbs, fat and water
-     each keep one colour. Icons are neutral. No gradients, no emoji in the UI.
+     each keep one colour. Icons are neutral. No gradients, no emoji in the UI;
+     the one drawn surface is the water in the water sheet.
    - Type: Archivo Semi Condensed (--font-display, self-hosted, works offline)
      for titles and every number; the system font for everything you read.
      Labels are sentence case, never capitals.
@@ -65,6 +66,14 @@
   --carbs: #e0992e;
   --fat: #a45a7e;
   --water: #4a86d8;
+  /* The water sheet's drawing (WaterTank.jsx): the air just above it, the water near
+     the top and deep down, the glints, the bend under the surface, how strong the light is */
+  --water-sky: #edf2fa;
+  --water-shallow: #a9cbf3;
+  --water-deep: #5f9ae0;
+  --water-light: #ffffff;
+  --water-dark: #2f62a8;
+  --water-glow: 0.75;
   /* Meals: parts of one day's calories, so shades of its ink */
   --meal-breakfast: var(--kcal);
   --meal-lunch: color-mix(in srgb, var(--kcal) 68%, var(--card));
@@ -157,6 +166,13 @@
     --carbs: #f0b04e;
     --fat: #cf86aa;
     --water: #6ea3ee;
+    --water-sky: #1a2338;
+    --water-shallow: #345f9c;
+    --water-deep: #1c3c6e;
+    --water-light: #9dbdee;
+    --water-dark: #0c1f40;
+    --water-glow: 0.4;
+    --water-halo: #0c1f40;  /* behind the words, where the glints pass */
     --purple: #a99be0;
     --pg-body: #3a4470;
     --pg-white: #f4f6ff;
@@ -199,6 +215,13 @@
   --carbs: #f0b04e;
   --fat: #cf86aa;
   --water: #6ea3ee;
+  --water-sky: #1a2338;
+  --water-shallow: #345f9c;
+  --water-deep: #1c3c6e;
+  --water-light: #9dbdee;
+  --water-dark: #0c1f40;
+  --water-glow: 0.4;
+  --water-halo: #0c1f40;  /* behind the words, where the glints pass */
   --purple: #a99be0;
   --pg-body: #3a4470;
   --pg-white: #f4f6ff;
@@ -659,17 +682,17 @@ details[open] > summary { margin-bottom: var(--sp-3); }
    --press sets how far each kind of thing gives. */
 
 .btn, .chip, .icon-btn, .meal-add, .send-btn, .avatar-btn, .head-avatar, .tab-item,
-.mood-btn, button.card, .repeat-card, .award-medal, .chart-style button, .profile-card-btn {
+.mood-btn, .water-less, button.card, .repeat-card, .award-medal, .chart-style button, .profile-card-btn {
   transition-property: transform, opacity, background-color, box-shadow, color;
   transition-duration: var(--dur-slow), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast);
   transition-timing-function: var(--spring-snappy), var(--ease), var(--ease), var(--ease), var(--ease);
 }
 .btn, .chip, .mood-btn, .award-medal { --press: 0.97; }
 button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
-.icon-btn, .meal-add, .send-btn, .avatar-btn, .head-avatar, .tab-item, .chart-style button { --press: 0.92; }
+.icon-btn, .meal-add, .send-btn, .avatar-btn, .head-avatar, .tab-item, .water-less, .chart-style button { --press: 0.92; }
 .btn:active:not(:disabled), .chip:active, .icon-btn:active:not(:disabled), .meal-add:active,
 .send-btn:active:not(:disabled), .avatar-btn:active, .head-avatar:active, .tab-item:active,
-.mood-btn:active, button.card:active, .repeat-card:active:not(:disabled),
+.mood-btn:active, .water-less:active:not(:disabled), button.card:active, .repeat-card:active:not(:disabled),
 .award:active .award-medal, .chart-style button:active, .profile-card-btn:active {
   transform: scale(var(--press));
   transition-duration: var(--dur-press);
@@ -1239,15 +1262,30 @@ button.mimi-tip { cursor: pointer; }
 
 /* ============================================================ sheet contents */
 
-/* Water */
-.water-hero { display: flex; align-items: flex-end; gap: var(--sp-5); margin: var(--sp-1) 0 var(--sp-5); }
-.water-glass {
-  --p: 0; position: relative; flex: none; width: 58px; height: 84px; overflow: hidden;
-  border-radius: 4px 4px 10px 10px; box-shadow: inset 0 0 0 2px var(--text);
+/* Water: the sheet fills up. The drawing runs edge to edge and starts in the
+   sheet's own colour, so the words stand over it and the water rises behind them. */
+.water-tank {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+  height: clamp(300px, 48vh, 430px); margin: calc(-1 * var(--sp-3)) calc(-1 * var(--gutter)) var(--sp-4); padding: var(--sp-1) var(--gutter) var(--sp-4);
+  border-radius: 0 0 var(--r-xl) var(--r-xl);
 }
-.water-glass i { position: absolute; left: 5px; right: 5px; bottom: 5px; border-radius: 1px 1px 6px 6px; height: calc(var(--p) * (100% - 14px)); background: var(--water); transition: height var(--dur-chart) var(--spring); }
-.water-amount { font-family: var(--font-display); font-size: 40px; line-height: 44px; font-weight: 700; letter-spacing: -0.022em; }
-.water-btns { margin-bottom: var(--sp-3); }
+.water-tank canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.water-tank::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 28px; background: linear-gradient(var(--sheet), transparent); } /* the pour fades in under the header */
+.water-tank > div { position: relative; z-index: 1; }
+.water-plain { position: absolute; inset: auto 0 0; height: calc(var(--h) * 100%); background: var(--water-shallow); transition: height var(--dur-chart) var(--spring); }
+.water-read { text-shadow: 0 0 6px var(--water-halo, transparent), 0 0 14px var(--water-halo, transparent); }
+.water-amount { font-family: var(--font-display); font-size: 60px; line-height: 62px; font-weight: 700; letter-spacing: -0.03em; }
+.water-amount small { font-size: 24px; font-weight: 500; letter-spacing: 0; }
+.water-of { font-size: 16px; line-height: 22px; } /* full text colour, not muted: the water comes up behind it */
+.water-add { display: flex; align-items: center; gap: var(--sp-2); }
+.water-add .btn { flex: 1; min-width: 0; min-height: 54px; padding: 8px 10px; }
+.water-add .btn span { text-align: left; line-height: 19px; }
+.water-add .btn small { display: block; font-size: 13px; line-height: 16px; font-weight: 500; }
+.water-less {
+  appearance: none; border: 0; cursor: pointer; flex: none; width: 54px; height: 54px; border-radius: var(--r-ctl);
+  display: inline-flex; align-items: center; justify-content: center; background: var(--sheet); color: var(--text);
+}
+.water-less:disabled { color: var(--text-3); cursor: default; }
 
 /* Mood check-in */
 .mood-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-2); margin: var(--sp-1) 0; }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../appContext.js'
 import { APPETITE, ENERGY, MOOD_BY_V, MOODS, SYMPTOMS } from '../data/glp1.js'
-import { BOTTLE_ML, GLASS_ML, formatWater, glp1Plan, waterTargetMl } from '../lib/glp1.js'
+import { BOTTLE_ML, GLASS_ML, glp1Plan, waterTargetMl } from '../lib/glp1.js'
 import { displayWeight, inputToKg, isValidWeightKg, weightUnit, weightValue } from '../lib/calc.js'
 import { addDays, formatDayLabel, formatTime, logTimeToIso, timeInputValue, timeMs } from '../lib/dates.js'
 import { useDay } from '../lib/useDay.js'
-import { Chevron, Icon, Segmented, Sheet, useSheetClose } from './ui.jsx'
+import { Chevron, CountUp, Icon, Segmented, Sheet, useSheetClose } from './ui.jsx'
+import { WaterTank } from './WaterTank.jsx'
 
 const MAX_WATER_ML = 15000 // the table's limit for one day
 
@@ -69,39 +70,51 @@ export function useWater(date, daily) {
   return { ml, add }
 }
 
+const wholeMl = (n) => Math.round(n).toLocaleString('en-GB')
+
 export function WaterSheet({ date, daily, onClose }) {
   const { today } = useApp()
   const target = useWaterTarget()
   // `daily` is the day as it was when the sheet opened; the live one replaces it.
   const live = useDay(date)
   const { ml, add } = useWater(date, live ? live.daily : daily)
+  const [pours, setPours] = useState(0) // each drink added is poured in
   const [sheetRef, dismiss] = useSheetClose(onClose)
-  const pct = Math.min(1, ml / target)
   const glasses = Math.round(ml / GLASS_ML)
+  const pct = Math.round((ml / target) * 100)
   const day = formatDayLabel(date, today)
+  const pour = (amount) => {
+    add(amount)
+    setPours((n) => n + 1)
+  }
   return (
     <Sheet ref={sheetRef} title={`Water${day === 'Today' ? '' : ` · ${day}`}`} onClose={onClose}>
-      <div className="water-hero">
-        <div className="water-glass" style={{ '--p': pct }} aria-hidden="true">
-          <i />
-        </div>
-        <div>
-          <div className="water-amount num">{formatWater(ml)}</div>
-          <div className="small muted">
-            of {formatWater(target)} · {glasses} glass{glasses === 1 ? '' : 'es'}
+      <WaterTank level={ml / target} pours={pours}>
+        <div className="water-read" aria-hidden="true">
+          <div className="water-amount num">
+            <CountUp value={ml} from={ml} duration={700} /><small> ml</small>
+          </div>
+          <div className="water-of num">
+            <strong>{pct}%</strong> of {wholeMl(target)} ml · {glasses} glass{glasses === 1 ? '' : 'es'}
           </div>
         </div>
-      </div>
-      <div className="grid3 water-btns">
-        <button className="btn secondary" onClick={() => add(GLASS_ML)}>+ Glass</button>
-        <button className="btn secondary" onClick={() => add(BOTTLE_ML)}>+ Bottle</button>
-        <button className="btn gray" disabled={ml <= 0} onClick={() => add(-GLASS_ML)}>− Glass</button>
-      </div>
+        <span className="sr-only" role="status">{`${wholeMl(ml)} ml, ${pct}% of ${wholeMl(target)} ml`}</span>
+        <div className="water-add">
+          <button className="water-less" disabled={ml <= 0} onClick={() => add(-GLASS_ML)} aria-label={`Take off a glass, ${GLASS_ML} ml`}>
+            <Icon name="minus" size={22} strokeWidth={2} />
+          </button>
+          {[['Glass', GLASS_ML], ['Bottle', BOTTLE_ML]].map(([name, amount]) => (
+            <button key={name} className="btn" onClick={() => pour(amount)} aria-label={`Add a ${name.toLowerCase()}, ${amount} ml`}>
+              <Icon name="plus" size={20} strokeWidth={2} />
+              <span>{name}<small className="num">{amount} ml</small></span>
+            </button>
+          ))}
+        </div>
+      </WaterTank>
       <p className="list-footer mt-0 mb-4">
-        A glass is 250 ml, a bottle 500 ml. Goal ≈ 30 ml per kg of body weight; drink more in the heat, when you’re active, or if you’re being sick. Change it in
-        Settings → Tracking.
+        Goal ≈ 30 ml per kg of body weight; drink more in the heat, when you’re active, or if you’re being sick. Change it in Settings → Tracking.
       </p>
-      <button className="btn block" onClick={dismiss}>Done</button>
+      <button className="btn secondary block" onClick={dismiss}>Done</button>
     </Sheet>
   )
 }
