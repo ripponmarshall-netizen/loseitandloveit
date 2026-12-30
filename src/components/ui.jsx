@@ -94,7 +94,7 @@ const PATHS = {
 const SOLID = new Set(['grid', 'gear'])
 
 /** Line icon, one weight across the app. `solid` fills it, for the selected tab. */
-export function Icon({ name, size, className, style, strokeWidth = 1.6, solid = false }) {
+export function Icon({ name, size, className, style, strokeWidth = 1.6, solid = false, pathLength }) {
   const fill = solid && SOLID.has(name)
   return (
     <svg
@@ -111,7 +111,7 @@ export function Icon({ name, size, className, style, strokeWidth = 1.6, solid = 
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d={PATHS[name]} />
+      <path d={PATHS[name]} pathLength={pathLength} />
     </svg>
   )
 }
@@ -285,7 +285,7 @@ export function Avatar({ profile, name, size = 60, className = '' }) {
 
 // ---------------------------------------------------------------- numbers
 
-const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+export const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const fmtWhole = (n) => Math.round(n).toLocaleString('en-GB')
 
 /**

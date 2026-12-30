@@ -372,6 +372,62 @@ p { margin: 0 0 var(--sp-3); }
 /* Sections arriving one after another (set --i on each) */
 .rise { animation: rise 0.5s var(--spring) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
 
+/* ============================================================ motion: changes in place
+   Things that change where they stand (components/Motion.jsx). Ideas from the
+   free transitions at transitions.dev, on Mimi's own springs and durations.
+   --settle is the wait while a sheet slides off what changed under it. */
+
+:root { --settle: 0.2s; }
+
+/* Digits: the old leave upwards, the new spring in just after, left to right */
+.digits, .text-swap { display: inline-flex; align-items: baseline; white-space: pre; }
+.digit, .text-swap { position: relative; }
+.digit, .digit > *, .text-swap > * { display: inline-block; }
+:is(.digit, .text-swap) > .old { position: absolute; inset: 0; text-align: center; pointer-events: none; }
+.digit { --wait: calc(var(--settle) + var(--i) * var(--stagger)); }
+.digit > .old { animation: digit-out 0.16s ease-in var(--wait) both; }
+.digit > .new { animation: digit-in var(--dur-slow) var(--spring-bouncy) calc(var(--wait) + 0.06s) backwards; }
+@keyframes digit-out { to { opacity: 0; transform: translateY(-0.45em) scale(0.8); } }
+@keyframes digit-in { from { opacity: 0; transform: translateY(0.45em) scale(0.8); } }
+/* The quiet kind, for small numbers that change often */
+.quiet .digit { --wait: var(--settle); }
+.quiet .digit > .old { animation: quiet-out var(--dur-base) var(--spring) var(--wait) both; }
+.quiet .digit > .new { animation: quiet-in var(--dur-base) var(--spring) var(--wait) backwards; }
+@keyframes quiet-out { to { opacity: 0; transform: translateY(calc(var(--dir) * -0.2em)); } }
+@keyframes quiet-in { from { opacity: 0; transform: translateY(calc(var(--dir) * 0.2em)); } }
+
+/* Words: the old lift away, the new come up */
+.text-swap > .old { display: flex; justify-content: center; animation: text-out 0.12s ease-in both; }
+.text-swap > .new { animation: text-in var(--dur-fast) ease-out 0.1s backwards; }
+@keyframes text-out { to { opacity: 0; transform: translateY(-4px); } }
+@keyframes text-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* Two icons in one place */
+.icon-swap { display: grid; }
+.icon-swap svg { grid-area: 1 / 1; transition: opacity var(--dur-fast) var(--ease), transform var(--dur-base) var(--spring-snappy); }
+.icon-swap:not(.on) svg:last-child, .icon-swap.on svg:first-child { opacity: 0; transform: scale(0.4); }
+
+/* A tick draws itself. The gap and the extra tenth keep its round ends hidden until it starts. */
+.tick path { stroke-dasharray: 1 2; animation: tick 0.4s var(--ease) 0.12s backwards; }
+@keyframes tick { from { stroke-dashoffset: 1.1; } }
+
+/* Rows: a new one opens its slot, then glows; a removed one fades, then its slot folds */
+.row-fold { display: grid; grid-template: 1fr / minmax(0, 1fr); }
+.row-clip { min-height: 0; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+.row-fold:is(.in, .out) .row-clip { overflow: hidden; }
+.row-fold.in { animation: row-open var(--dur-base) var(--spring) var(--settle) backwards; }
+.row-fold.out { animation: row-shut 0.22s var(--spring) calc(var(--settle) + 0.14s) forwards; }
+.row-fold.out .row-clip { animation: row-go 0.14s ease-out var(--settle) forwards; }
+@keyframes row-open { from { grid-template-rows: 0fr; } }
+@keyframes row-shut { to { grid-template-rows: 0fr; } }
+@keyframes row-go { to { opacity: 0; transform: translateY(-4px); } }
+
+/* The tick in a chip opens its own gap, so the words slide over instead of jumping */
+.chip-tick { display: inline-block; width: 0; height: 14px; overflow: hidden; vertical-align: -2px; transition: width var(--dur-base) var(--spring); }
+.chip-tick svg { display: block; opacity: 0; transform: scale(0.4); transition: opacity var(--dur-press) var(--ease), transform var(--dur-base) var(--spring-snappy); }
+.chip.tinted .chip-tick { width: 20px; }
+.chip.tinted .chip-tick svg { opacity: 1; transform: none; transition-delay: 0.05s; }
+
 /* ============================================================ surfaces */
 
 /* A section of a screen: a rule above it, no box. */
@@ -488,6 +544,8 @@ button.list-row:active, label.list-row:active, a.list-row:active, .list-row.tap:
 .chart-skel { height: 200px; margin-top: var(--sp-4); }
 .cal-skel { height: 150px; margin-top: var(--sp-3); }
 .skeleton-row { gap: var(--sp-3); }
+/* Held back a moment: a day that loads at once shouldn't flash its placeholder */
+.skeleton-list { animation: fade-in var(--dur-fast) var(--ease) 0.15s backwards; }
 .sk-line { height: 12px; width: 68%; }
 .sk-line.short { width: 38%; height: 10px; margin-top: var(--sp-2); }
 .skeleton-row:nth-child(2) .sk-line { width: 54%; }
@@ -935,7 +993,7 @@ button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
 .entry-row .sub { display: block; font-size: 13px; line-height: 18px; color: var(--text-2); }
 .entry-kcal { font-family: var(--font-display); font-size: 16px; font-weight: 450; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Just added (or brought back by Undo): a brief glow */
-.entry-row.fresh { animation: entry-flash 1.6s var(--ease); }
+.in .entry-row { animation: entry-flash 1.6s var(--ease) var(--settle) backwards; }
 @keyframes entry-flash { from { background-color: color-mix(in srgb, var(--accent) 22%, transparent); } to { background-color: transparent; } }
 .meal-empty-note { margin: 0 0 var(--sp-2); }
 .copy-day { margin-top: var(--sp-4); }

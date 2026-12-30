@@ -3,6 +3,7 @@ import { useApp } from '../appContext.js'
 import { matchesWorkout, readAppleHealth } from '../lib/appleHealth.js'
 import { WORKOUT_GROUPS as GROUPS } from '../data/appleWorkouts.js'
 import { addDays } from '../lib/dates.js'
+import { Tick } from './Motion.jsx'
 import { workoutDetail } from './Workouts.jsx'
 import { Icon, Segmented, Sheet, Switch, useSheetClose } from './ui.jsx'
 
@@ -150,7 +151,7 @@ export function AppleImportSheet({ onClose }) {
     const g = GROUPS[w.group] || GROUPS.other
     rows.push(
       <button key={w.id} type="button" className={`list-row has-icon fit-row${done ? ' done' : ''}${on ? ' on' : ''}`} disabled={done} aria-pressed={on} onClick={() => toggle(w.id)}>
-        <span className="fit-check" aria-hidden="true">{(on || done) && <Icon name="check" size={14} strokeWidth={3} />}</span>
+        <span className="fit-check" aria-hidden="true">{(on || done) && <Tick size={14} strokeWidth={3} />}</span>
         <span className="row-icon" aria-hidden="true">
           <Icon name={g.icon} />
         </span>
