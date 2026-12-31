@@ -362,6 +362,24 @@ test('when storage is short, old days leave the device but unsent rows stay', as
   assert.ok(sync.floor)
 })
 
+test('the full dose history comes back newest first, however long it is, even past what the device keeps', async () => {
+  const remote = fakeRemote()
+  const day = (i) => new Date(Date.UTC(2020, 0, 1 + i * 7)).toISOString()
+  remote.tables.medication_doses = Array.from({ length: 45 }, (_, i) => ({ id: `d${i}`, user_id: USER, log_date: day(i).slice(0, 10), taken_at: day(i), dose: 1, unit: 'mg', route: 'injection' }))
+  const { engine, sync } = setup({ remote })
+  await sync.pull({ full: true })
+  const all = ['1900-01-01', '9999-12-31'] // what the Progress list asks for
+  const rows = await engine.listDoses(...all)
+  assert.equal(rows.length, 45)
+  assert.equal(rows[0].id, 'd44')
+  assert.equal(rows[44].id, 'd0')
+  // Storage ran short: the old ones left the device, and asking for everything brings them back.
+  sync.prune()
+  assert.equal((await engine.listDoses(...all)).length, 0)
+  await sync.fetchRange('doses', ...all)
+  assert.equal((await engine.listDoses(...all)).length, 45)
+})
+
 test('engine: one implementation behaves like the old local store', async () => {
   const engine = createEngine({ persist: () => {} })
   const food = await engine.saveFood({ name: 'Box lunch', calories: 800 })

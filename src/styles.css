@@ -473,7 +473,7 @@ label.list { display: block; }
   transition: background-color var(--dur-fast) var(--ease);
 }
 button.list-row:active, label.list-row:active, a.list-row:active, .list-row.tap:active { background: var(--panel); transition: none; }
-.list-row + .list-row::before {
+.list-row + .list-row::before, .more-rows .list-row::before {
   content: ''; position: absolute; top: 0; right: var(--gutter); left: var(--inset, var(--gutter));
   border-top: 1px solid var(--sep);
 }
@@ -490,6 +490,10 @@ button.list-row:active, label.list-row:active, a.list-row:active, .list-row.tap:
 .inset-list .list-row { min-height: 54px; }
 .inset-list .list-row .delta { font-size: 14px; color: var(--text-2); white-space: nowrap; }
 .inset-list .list-row strong { white-space: nowrap; font-weight: 640; }
+
+/* The rest of a long list, behind a row with a drop-down arrow (opens with .expand) */
+.more-chev { flex: none; color: var(--text-2); transform: rotate(90deg); transition: transform 0.45s var(--spring); }
+.more-rows.open .more-chev { transform: rotate(-90deg); }
 
 /* "Add …" row at the end of a list */
 .list-row.add-row { font-weight: 600; }
@@ -1026,7 +1030,7 @@ button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
 .trend-chev { flex: none; color: var(--text-2); transition: transform 0.45s var(--spring); }
 .trend-card.open .trend-chev { transform: rotate(90deg); }
 .expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-slow) var(--spring); }
-.trend-card.open .expand { grid-template-rows: 1fr; }
+:is(.trend-card, .more-rows).open .expand { grid-template-rows: 1fr; }
 .expand-inner { min-height: 0; overflow: hidden; }
 .trend-body { padding: 0 0 var(--sp-5); opacity: 0; transform: translateY(-6px); transition: opacity var(--dur-base) var(--ease), transform 0.45s var(--spring); }
 .trend-card.open .trend-body { opacity: 1; transform: none; transition-delay: 0.08s; }
