@@ -10,6 +10,7 @@ import {
 import { addDays, formatShortDate, parseISODate } from '../lib/dates.js'
 import { buildMilestones, milestoneProgress } from '../lib/milestones.js'
 import { milestoneText } from './Milestones.jsx'
+import { useAwards } from './Awards.jsx'
 import { useBlossom } from './Blossom.jsx'
 import { CardHeader, Icon } from './ui.jsx'
 
@@ -69,6 +70,7 @@ function targetFor(date, workouts, targets, eatbackPct) {
 export function ThisWeek({ recent, date }) {
   const { today, series, weights, profile, units, openProgress } = useApp()
   const blossom = useBlossom()
+  const awards = useAwards()
   const balance = useWeekBalance(recent, date)
   const startKg = Number(profile.start_weight_kg)
   const goalKg = Number(profile.goal_weight_kg)
@@ -99,7 +101,12 @@ export function ThisWeek({ recent, date }) {
     )
   }
 
-  const streak = loggingStreak(recent.daily, today)
+  let streak = loggingStreak(recent.daily, today)
+  // A streak as long as this screen's few months of history: count it in the whole log, as the badges do.
+  if (awards.daily && streak.since && streak.since <= addDays(recent.from, 1)) {
+    const whole = loggingStreak(awards.daily, today)
+    if (whole.days > streak.days) streak = whole
+  }
   const rest = new Set(streak.restDays)
   const dots = weekDots(recent.daily, today)
   const goal = goalProgress(startKg, goalKg, nowKg)

@@ -638,7 +638,9 @@
   & .award.earned .award-medal::after, & .celebrate-medal::after { inset: 5px; border: 1.5px dashed color-mix(in srgb, currentColor 45%, transparent); }
   & .award.fresh .award-medal { box-shadow: none; animation: wobble 0.9s var(--ease) 0.5s 2; }
   & .award:active .award-medal { transform: scale(0.94) rotate(-10deg); }
-  & .award-title { font-family: var(--font-display); font-weight: 660; }
+  & .award-title, & .award-heading { font-family: var(--font-display); font-weight: 660; }
+  & .award-note { color: var(--text); background: var(--soft-pink); box-shadow: 0 0 0 2.5px var(--card); }
+  & .award-words { background: var(--soft-pink); }
 
   & .celebrate { background: rgb(38 20 36 / 0.6); }
   & .celebrate-medal::before { inset: -8px !important; }

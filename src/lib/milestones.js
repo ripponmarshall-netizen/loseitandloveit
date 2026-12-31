@@ -4,8 +4,8 @@
 // Milestones are judged on the smoothed TREND, not single weigh-ins, so a
 // salty dinner can't take one away and one light morning can't award one.
 
-import { lbToKg, loggingStreak } from './calc.js'
-import { daysBetween } from './dates.js'
+import { dailyTotals, lbToKg, loggingStreak } from './calc.js'
+import { addDays, daysBetween, formatMonth } from './dates.js'
 
 // One mini milestone every 5 lb, or every 2 kg.
 export const STEP_KG = { imperial: lbToKg(5), metric: 2 }
@@ -131,19 +131,112 @@ function dayAfter(iso) {
 }
 
 const nth = (sortedDates, n) => (sortedDates.length >= n ? sortedDates[n - 1] : null)
+const days = (dates) => [...new Set(dates)].sort()
 
 /**
- * Badge list with progress. Inputs are what the Progress screen already has:
- * weights, daily food totals keyed by date, workouts, targets and milestones.
- * `mark` is what the badge shows: a number ({ text, unit }) or a line icon ({ icon }).
- * Each: { id, title, desc, mark, earned, earnedOn, value, goal }.
+ * What the badges count, from the raw log:
+ *   daily         food totals keyed by date
+ *   water         ml keyed by date
+ *   moodDates     days with a mood check-in
+ *   newFoodDates  the day each different food was first logged
+ *   activeDates   days with anything logged by hand (imports aren't "being here")
  */
-export function computeBadges({ weights = [], daily = {}, workouts = [], targets, milestones = [], startKg, goalKg, currentKg, stepLabel = '5 lb', today = null }) {
+export function awardInputs({ entries = [], dailyLogs = [], moods = [], weights = [], workouts = [] }) {
+  const water = {}
+  for (const l of dailyLogs) if (Number(l.water_ml) > 0) water[l.log_date] = Number(l.water_ml)
+  const moodDates = days([...moods.map((m) => m.log_date), ...dailyLogs.filter((l) => l.mood).map((l) => l.log_date)])
+  const firstSeen = new Map()
+  for (const e of entries) {
+    if (e.source === 'quick') continue // a quick add is a number, not a food
+    const name = String(e.name || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+    if (name && !(firstSeen.get(name) <= e.log_date)) firstSeen.set(name, e.log_date)
+  }
+  return {
+    daily: dailyTotals(entries),
+    water,
+    moodDates,
+    newFoodDates: [...firstSeen.values()].sort(),
+    activeDates: days([
+      ...entries.map((e) => e.log_date), ...Object.keys(water), ...moodDates, ...weights.map((w) => w.log_date),
+      ...workouts.filter((w) => w.source !== 'apple').map((w) => w.log_date),
+    ]),
+  }
+}
+
+export const AWAY_DAYS = 7
+/** Days someone came back after AWAY_DAYS or more days with nothing logged. */
+export function returnDates(activeDates) {
+  return activeDates.filter((d, i) => i > 0 && daysBetween(activeDates[i - 1], d) > AWAY_DAYS)
+}
+
+// ---------- the monthly badge ----------
+
+export const MONTH_DAYS = 20 // logged days that earn a month
+const nextMonth = (month) => addDays(`${month}-28`, 5).slice(0, 7)
+
+/** One month's badge. `list`: that month's logged days, sorted. The year shows once it isn't this one. */
+function monthBadge(month, list, today) {
+  const first = `${month}-01`
+  const name = formatMonth(first)
+  const ahead = today && month > today.slice(0, 7)
+  return {
+    id: `month-${month}`, group: 'month',
+    title: today && !ahead && month.slice(0, 4) !== today.slice(0, 4) ? `${name} ${month.slice(0, 4)}` : name,
+    desc: `Log ${MONTH_DAYS} days in ${name}${ahead ? '. It opens on the 1st' : ''}`,
+    mark: { text: formatMonth(first, 'short') },
+    earned: list.length >= MONTH_DAYS, earnedOn: nth(list, MONTH_DAYS), value: Math.min(list.length, MONTH_DAYS), goal: MONTH_DAYS,
+  }
+}
+
+/**
+ * The months, newest first: every one earned, and one still to earn. That is
+ * this month while 20 days are possible, and next month after that, so there
+ * is always one ahead and never one that can't be won. Missed months don't show.
+ */
+function monthBadges(logged, today) {
+  const by = new Map()
+  for (const d of logged) by.set(d.slice(0, 7), [...(by.get(d.slice(0, 7)) || []), d])
+  const now = today?.slice(0, 7)
+  const out = [...by].filter(([m, list]) => list.length >= MONTH_DAYS && m !== now).map(([m, list]) => monthBadge(m, list, today))
+  if (now) {
+    const list = by.get(now) || []
+    const next = nextMonth(now)
+    const daysLeft = daysBetween(today, `${next}-01`) - (list.includes(today) ? 1 : 0)
+    if (list.length + daysLeft >= MONTH_DAYS) out.push(monthBadge(now, list, today))
+    if (list.length >= MONTH_DAYS || list.length + daysLeft < MONTH_DAYS) out.push(monthBadge(next, by.get(next) || [], today))
+  }
+  return out.sort((a, b) => (a.id < b.id ? 1 : -1))
+}
+
+/** The headings the badges sit under, in order. */
+export const BADGE_GROUPS = [
+  ['streak', 'Streaks'],
+  ['month', 'Every month'],
+  ['food', 'Food and water'],
+  ['move', 'Moving and mood'],
+  ['weight', 'Weight'],
+]
+
+/**
+ * Badge list with progress, from the weigh-ins, workouts, targets and
+ * milestones, and from what `awardInputs` counts (daily, water, moodDates,
+ * newFoodDates, activeDates). None rewards eating less.
+ * `mark` is what the badge shows: a number ({ text, unit }), a line icon ({ icon }), or both.
+ * Each: { id, group, title, desc, mark, earned, earnedOn, value, goal }.
+ *   secret   not shown until earned (nobody should take a week off to win one)
+ *   seenIds  for a badge that can be won again: the ids of each time, the newest last
+ */
+export function computeBadges({
+  weights = [], daily = {}, workouts = [], targets, milestones = [], startKg, goalKg, currentKg, stepLabel = '5 lb', today = null,
+  water = {}, waterGoal = 0, moodDates = [], newFoodDates = [], activeDates = [],
+}) {
   const weighDates = [...new Set(weights.map((w) => w.log_date))].sort()
   const logged = Object.keys(daily).filter((d) => daily[d]?.calories >= 500).sort()
   const proteinGoal = targets?.protein ? targets.protein * 0.9 : null
   const proteinDays = proteinGoal ? logged.filter((d) => daily[d].protein >= proteinGoal) : []
   const workoutDates = workouts.map((w) => w.log_date).sort()
+  const waterDays = waterGoal > 0 ? Object.keys(water).filter((d) => water[d] >= waterGoal).sort() : []
+  const returns = returnDates(activeDates)
   // The streak shown on the Dashboard right now counts too (it can start with a rest day the walk above splits differently).
   const current = today ? loggingStreak(daily, today, { graceGap: REST_GAP_DAYS }) : null
   const best = Math.max(longestStreak(logged, REST_GAP_DAYS), current?.days || 0)
@@ -170,25 +263,50 @@ export function computeBadges({ weights = [], daily = {}, workouts = [], targets
       value: Math.min(lostKg, m.lostKg), goal: m.lostKg, weightBased: true,
     }
 
+  const group = (name, list) => list.filter(Boolean).map((b) => ({ ...b, group: name }))
   return [
-    count('weigh-1', 'First step', 'Log your first weigh-in', { icon: 'leaf' }, weighDates, 1),
-    streak('streak-3', 'On a roll', 'Reach a 3-day logging streak', { text: '3' }, 3),
-    weight('step-1', `First ${stepLabel}`, `Trend down ${stepLabel} from your start`, { text: `−${parseInt(stepLabel, 10)}`, unit: stepLabel.replace(/^[\d\s]+/, '') }, firstStep),
-    count('protein-7', 'Protein pro', 'Hit your protein target on 7 days', { icon: 'target' }, proteinDays, 7),
-    streak('streak-7', 'Full week', 'Reach a 7-day logging streak', { text: '7' }, 7),
-    count('weigh-10', 'Steady scale', 'Log 10 weigh-ins', { icon: 'scale' }, weighDates, 10),
-    count('workout-1', 'Moving', 'Log your first workout', { icon: 'run' }, workoutDates, 1),
-    weight('pct-5', '5% lighter', 'The first health milestone', { text: '5', unit: '%' }, pct5),
-    count('workout-10', 'Ten sessions', 'Log 10 workouts', { icon: 'dumbbell' }, workoutDates, 10),
-    weight('pct-10', '10% lighter', 'Big health benefits kick in', { text: '10', unit: '%' }, pct10),
-    halfwayTarget && {
-      id: 'halfway', title: 'Halfway', desc: 'Half the way to your goal', mark: { text: '½' },
-      earned: lostKg >= toLose / 2, earnedOn: milestones.length ? reachedOnFromMilestones(milestones, halfwayTarget) : null,
-      value: Math.min(lostKg, toLose / 2), goal: toLose / 2, weightBased: true,
-    },
-    streak('streak-30', 'Habit made', 'Reach a 30-day logging streak (a rest day a week is fine)', { text: '30' }, 30),
-    weight('goal', 'Goal reached', 'You made it', { icon: 'flag', top: true }, goal),
-  ].filter(Boolean)
+    ...group('streak', [
+      streak('streak-3', 'On a roll', 'Reach a 3-day logging streak', { text: '3' }, 3),
+      streak('streak-7', 'Full week', 'Reach a 7-day logging streak', { text: '7' }, 7),
+      streak('streak-30', 'Habit made', 'Reach a 30-day logging streak (a rest day a week is fine)', { text: '30' }, 30),
+      streak('streak-60', 'Second nature', 'Reach a 60-day logging streak (a rest day a week is fine)', { text: '60' }, 60),
+      streak('streak-100', 'One hundred', 'Reach a 100-day logging streak (a rest day a week is fine)', { text: '100' }, 100),
+      streak('streak-365', 'A whole year', 'Reach a 365-day logging streak (a rest day a week is fine)', { text: '365', top: true }, 365),
+      {
+        id: 'back', title: 'Welcome back', desc: 'You logged again after a week away. A break isn’t a failure', mark: { icon: 'sunrise' },
+        earned: returns.length > 0, earnedOn: returns.at(-1) ?? null, value: Math.min(returns.length, 1), goal: 1,
+        secret: true, seenIds: returns.map((d) => `back:${d}`),
+      },
+    ]),
+    ...monthBadges(logged, today),
+    ...group('food', [
+      count('protein-7', 'Protein pro', 'Hit your protein target on 7 days', { icon: 'target' }, proteinDays, 7),
+      count('foods-25', 'Good variety', 'Log 25 different foods', { icon: 'fork', text: '25' }, newFoodDates, 25),
+      count('water-1', 'First full day', 'Reach your water goal for a day', { icon: 'drop' }, waterDays, 1),
+      count('water-7', 'Well watered', 'Reach your water goal on 7 days', { icon: 'drop', text: '7' }, waterDays, 7),
+      count('water-30', 'Free flowing', 'Reach your water goal on 30 days', { icon: 'drop', text: '30' }, waterDays, 30),
+    ]),
+    ...group('move', [
+      count('workout-1', 'Moving', 'Log your first workout', { icon: 'run' }, workoutDates, 1),
+      count('workout-10', 'Ten sessions', 'Log 10 workouts', { icon: 'dumbbell' }, workoutDates, 10),
+      count('workout-25', 'Getting stronger', 'Log 25 workouts', { icon: 'dumbbell', text: '25' }, workoutDates, 25),
+      count('workout-50', 'Fifty sessions', 'Log 50 workouts', { icon: 'dumbbell', text: '50' }, workoutDates, 50),
+      count('mood-7', 'Checking in', 'Log how you feel on 7 days', { icon: 'smile' }, moodDates, 7),
+    ]),
+    ...group('weight', [
+      count('weigh-1', 'First step', 'Log your first weigh-in', { icon: 'leaf' }, weighDates, 1),
+      count('weigh-10', 'Steady scale', 'Log 10 weigh-ins', { icon: 'scale' }, weighDates, 10),
+      weight('step-1', `First ${stepLabel}`, `Trend down ${stepLabel} from your start`, { text: `−${parseInt(stepLabel, 10)}`, unit: stepLabel.replace(/^[\d\s]+/, '') }, firstStep),
+      weight('pct-5', '5% lighter', 'The first health milestone', { text: '5', unit: '%' }, pct5),
+      weight('pct-10', '10% lighter', 'Big health benefits kick in', { text: '10', unit: '%' }, pct10),
+      halfwayTarget && {
+        id: 'halfway', title: 'Halfway', desc: 'Half the way to your goal', mark: { text: '½' },
+        earned: lostKg >= toLose / 2, earnedOn: milestones.length ? reachedOnFromMilestones(milestones, halfwayTarget) : null,
+        value: Math.min(lostKg, toLose / 2), goal: toLose / 2, weightBased: true,
+      },
+      weight('goal', 'Goal reached', 'You made it', { icon: 'flag', top: true }, goal),
+    ]),
+  ]
 }
 
 // Halfway isn't a milestone, so take the date of the first reached milestone at or below it.
@@ -196,8 +314,64 @@ function reachedOnFromMilestones(milestones, targetKg) {
   return milestones.find((m) => m.reached && m.targetKg <= targetKg + EPS)?.reachedOn ?? null
 }
 
-/** Badges earned now that aren't in `seen` (a list of ids). */
+/** Every id that marks an earned badge as celebrated. */
+export const seenIdsOf = (b) => [b.id, ...(b.seenIds || [])]
+
+/** Badges earned now that aren't in `seen` (a list of ids). One that can be won again is new each time. */
 export function newBadges(badges, seen) {
   const s = new Set(seen)
-  return badges.filter((b) => b.earned && !s.has(b.id))
+  return badges.filter((b) => b.earned && !s.has(b.seenIds?.at(-1) ?? b.id))
+}
+
+/**
+ * Once earned, always earned: a badge stays even if its numbers later dip
+ * (a higher target, an entry deleted). A month that has left the log comes back too.
+ */
+export function keepEarned(badges, keptIds, today = null) {
+  const kept = new Set(keptIds)
+  const have = new Set(badges.map((b) => b.id))
+  const stay = (b) => (!b.earned && kept.has(b.id) ? { ...b, earned: true, value: b.goal } : b)
+  const months = [...kept]
+    .filter((id) => /^month-\d{4}-\d{2}$/.test(id) && !have.has(id))
+    .map((id) => stay(monthBadge(id.slice(6), [], today)))
+  if (!months.length) return badges.map(stay)
+  const at = badges.findIndex((b) => b.group === 'month')
+  const all = [...badges.filter((b) => b.group === 'month'), ...months].sort((a, b) => (a.id < b.id ? 1 : -1))
+  const rest = badges.filter((b) => b.group !== 'month')
+  return [...rest.slice(0, at < 0 ? rest.length : at), ...all, ...rest.slice(at < 0 ? rest.length : at)].map(stay)
+}
+
+// ---------- celebrating ----------
+
+export const noteId = (badgeId) => `note:${badgeId}`
+const GROUP_FROM = 3 // this many new badges at once share one screen
+
+/**
+ * The screens to show, given what is earned, what has been celebrated on this
+ * device and the notes written for this person ({ badgeId: { body, signed } }):
+ *   { badge }          one new badge, with its note if there is one
+ *   { badges }         several at once, on one screen, so there's no queue to tap through
+ *   { badge, only: 'note' }  a note for a badge that has already been celebrated
+ * Each has `ids`: what to mark as seen once it shows.
+ */
+export function celebrations(badges, seen, notes = {}) {
+  const s = new Set(seen)
+  const found = newBadges(badges, seen)
+  const together = found.length >= GROUP_FROM
+  const fresh = new Set(found.map((b) => b.id))
+  const noted = badges.filter((b) => b.earned && notes[b.id] && !s.has(noteId(b.id)) && (together || !fresh.has(b.id)))
+  return [
+    ...(together ? [{ badges: found, ids: found.flatMap(seenIdsOf) }] : found.map((badge) => ({ badge, ids: [...seenIdsOf(badge), ...(notes[badge.id] ? [noteId(badge.id)] : [])] }))),
+    ...noted.map((badge) => ({ badge, only: 'note', ids: [noteId(badge.id)] })),
+  ]
+}
+
+/** Notes from the database as { badgeId: { body, signed } }; anything odd is left out. */
+export function notesByBadge(rows) {
+  const out = {}
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const body = String(r?.body ?? '').trim()
+    if (r?.badge_id && body) out[r.badge_id] = { body, signed: String(r.signed ?? '').trim() || null }
+  }
+  return out
 }

@@ -1221,6 +1221,14 @@ button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
 .award-ring circle { fill: none; stroke: var(--fill); stroke-width: 2.5; }
 .award-ring .fg { stroke: var(--tint); stroke-dasharray: 100; stroke-dashoffset: var(--off); animation: ring-fill 0.8s var(--spring) 0.15s both; }
 @keyframes ring-fill { from { stroke-dashoffset: 100; } }
+/* An icon over its number */
+.award-pair { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 21px; line-height: 21px; }
+.award-medal .award-pair svg { width: 19px; height: 19px; }
+.award-group + .award-group { margin-top: var(--sp-6); }
+.award-heading { margin: 0 0 var(--sp-3); font-size: 15px; line-height: 20px; font-weight: 600; color: var(--text-2); }
+/* Someone left a note with this one */
+.award-note { position: absolute; z-index: 1; right: -3px; bottom: -1px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: var(--bg); box-shadow: 0 0 0 1px var(--sep); }
+.award-medal .award-note svg { width: 14px; height: 14px; }
 .award-title { font-size: 14px; font-weight: 600; text-align: center; line-height: 18px; }
 .award-sub { font-size: 13px; line-height: 17px; color: var(--text-2); text-align: center; }
 
@@ -1237,6 +1245,17 @@ button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
 .celebrate-medal.locked { background: none; color: var(--text-2); box-shadow: inset 0 0 0 1.5px var(--sep); animation-name: fade-in; }
 .celebrate-medal.locked::after { display: none; }
 @keyframes medal-in { 0% { opacity: 0; transform: scale(0.6) rotate(-14deg); } 100% { transform: none; } }
+.celebrate-medal .award-pair { font-size: 36px; line-height: 36px; }
+.celebrate-medal .award-pair svg { width: 32px; height: 32px; }
+.celebrate-card.many { max-height: 100%; overflow-y: auto; }
+.celebrate-card.many .confetti { top: 48px; }
+.celebrate-grid { list-style: none; margin: var(--sp-5) 0 var(--sp-6); padding: 0; }
+.celebrate-grid .award { cursor: default; }
+@media (max-width: 350px) { .celebrate-grid .award-medal { width: 60px; height: 60px; } }
+.celebrate-all { display: block; min-height: 44px; margin: var(--sp-1) auto calc(var(--sp-2) * -1); }
+.award-words { margin: 0 0 var(--sp-5); padding: var(--sp-4); border-radius: var(--r-lg); background: var(--panel); }
+.award-words p { margin: 0; font-size: 17px; line-height: 24px; overflow-wrap: anywhere; }
+.award-words footer { margin-top: var(--sp-2); font-size: 15px; color: var(--text-2); }
 .celebrate-title { font-size: 26px; line-height: 31px; letter-spacing: -0.02em; margin: 2px 0 6px; }
 /* A handful of paper in the app's own colours */
 .confetti { position: absolute; left: 50%; top: 86px; width: 0; height: 0; }

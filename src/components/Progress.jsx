@@ -5,8 +5,9 @@ import {
   hasCondition, latestWeighIn, readingStats, weightStatus, kmhToMph, macroShareByWeek, mealSplit, projectGoalDate, weekdayAverages, weeklyRate, weeklyTrendChange, weightUnit,
   weightValue, wholePercents, workoutSummary,
 } from '../lib/calc.js'
-import { buildMilestones, computeBadges, milestoneProgress } from '../lib/milestones.js'
-import { BadgeCelebration, BadgeDetail, BadgeGrid, MilestonesCard, keepEarned, useNewBadges } from './Milestones.jsx'
+import { buildMilestones, milestoneProgress } from '../lib/milestones.js'
+import { useAwards } from './Awards.jsx'
+import { BadgeDetail, BadgeGrid, MilestonesCard } from './Milestones.jsx'
 import { MOOD_BY_V, SYMPTOM_BY_ID } from '../data/glp1.js'
 import { doseLevels, formatDose, formatWater, glp1Plan, summariseDailyLogs } from '../lib/glp1.js'
 import { Glp1Progress } from './Glp1.jsx'
@@ -128,7 +129,7 @@ export default function Progress() {
   const { store, mode, series, weights, profile, targets, today, units, toast, dataVersion, saveProfile, openSheet, progressFocus, session } = useApp()
   const [daily, setDaily] = useState({})
   const [recentEntries, setRecentEntries] = useState([])
-  const [workouts, setWorkouts] = useState([]) // a year, for badges; the exercise card uses the last 28 days
+  const [workouts, setWorkouts] = useState([]) // a year, for the calendar; the exercise card uses the last 28 days
   const [loaded, setLoaded] = useState({ food: false, workouts: false })
   const [open, setOpen] = useState({ weight: true, macros: true, dose: true })
   const [view, setViewRaw] = useState('weight')
@@ -184,16 +185,8 @@ export default function Progress() {
   // the goal weight in the profile; milestones are still reached by the trend.
   const goal = goalProgress(startKg, goalKg, nowKg)
   const msProgress = milestoneProgress(ms, startKg, nowKg)
-  const badges = useMemo(
-    () =>
-      computeBadges({
-        weights, daily, workouts, targets, milestones: ms, startKg, goalKg, currentKg: last?.trend,
-        stepLabel: units === 'imperial' ? '5 lb' : '2 kg', today,
-      }),
-    [weights, daily, workouts, targets, ms, startKg, goalKg, last?.trend, units, today],
-  )
+  const awards = useAwards()
   const recentWorkouts = useMemo(() => workouts.filter((w) => w.log_date >= addDays(today, -27)), [workouts, today])
-  const celebration = useNewBadges(badges, loaded.food && loaded.workouts, session?.user?.id)
   const rate = weeklyRate(series)
   const status = useMemo(() => weightStatus({ weights, series, startKg, goalKg, today }), [weights, series, startKg, goalKg, today])
   const eta = projectGoalDate(series, goalKg, today, rate)
@@ -324,13 +317,12 @@ export default function Progress() {
       {view === 'awards' && (
       <>
       <MilestonesCard milestones={ms} progress={msProgress} goal={goal} series={series} units={units} pcos={hasCondition(profile, 'pcos')} />
-      <BadgeGrid badges={keepEarned(badges, celebration.kept)} fresh={celebration.fresh} units={units} onOpen={setBadgeOpen} />
+      <BadgeGrid badges={awards.badges} fresh={awards.fresh} notes={awards.notes} units={units} onOpen={setBadgeOpen} />
       </>
       )}
       </div>
 
-      {celebration.queue.length > 0 && <BadgeCelebration badges={celebration.queue} units={units} onDone={celebration.dismiss} />}
-      {badgeOpen && <BadgeDetail badge={badgeOpen} units={units} onClose={() => setBadgeOpen(null)} />}
+      {badgeOpen && <BadgeDetail badge={badgeOpen} note={awards.notes[badgeOpen.id]} units={units} onClose={() => setBadgeOpen(null)} />}
     </div>
   )
 }
