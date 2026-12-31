@@ -175,6 +175,25 @@ export function createCloudStore(userId) {
     return data
   }
 
+  // Short notes someone wrote for this person's big awards (0011). The app can
+  // only read them, and only this account's. They're kept on the device so they
+  // show offline, and stay out of the synced tables: they're nobody's log, a
+  // backup shouldn't give one away early, and a database without the table
+  // must never hold up a sync. Never throws.
+  const notesKey = `lili:award-notes:${userId}:v1`
+  store.listAwardNotes = async () => {
+    try {
+      if (await remote.ready()) {
+        const rows = check(await supabase.from('award_notes').select('badge_id, body, signed').eq('user_id', userId))
+        localStorage.setItem(notesKey, JSON.stringify(rows))
+        return rows
+      }
+    } catch {
+      /* offline, or 0011 hasn't been run: what the device has */
+    }
+    return read(notesKey) || []
+  }
+
   // Backups come straight from the account, so they are complete even when
   // the device only holds recent days; offline, they cover what's on the device.
   store.exportAll = async () => {

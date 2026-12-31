@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { displayWeight, weightUnit, weightValue } from '../lib/calc.js'
 import { daysBetween, formatShortDate } from '../lib/dates.js'
-import { newBadges } from '../lib/milestones.js'
+import { BADGE_GROUPS } from '../lib/milestones.js'
 import { CardHeader, Icon } from './ui.jsx'
 
 // ---------------------------------------------------------------- labels
@@ -181,35 +181,52 @@ export function MilestoneChart({ series, milestones, next, units }) {
 
 // ---------------------------------------------------------------- badges
 
-export function BadgeGrid({ badges, fresh = [], units, onOpen }) {
-  const earned = badges.filter((b) => b.earned).length
+export function BadgeGrid({ badges, fresh = [], notes = {}, units, onOpen }) {
+  const shown = badges.filter((b) => b.earned || !b.secret)
+  const earned = shown.filter((b) => b.earned).length
   return (
     <section className="card" aria-labelledby="badges-title">
-      <CardHeader id="badges-title" title="Badges" note={`${earned} of ${badges.length}`} />
-      <div className="award-grid">
-        {badges.map((b) => (
-          <button
-            key={b.id}
-            type="button"
-            className={`award${b.earned ? ' earned' : ''}${b.mark.top ? ' top' : ''}${fresh.includes(b.id) ? ' fresh' : ''}`}
-            onClick={() => onOpen(b)}
-            aria-label={`${b.title}: ${b.earned ? 'earned' : `locked, ${progressText(b, units)}`}`}
-          >
-            <span className="award-medal">
-              <BadgeMark mark={b.mark} />
-              {!b.earned && <AwardRing value={b.goal ? b.value / b.goal : 0} />}
-            </span>
-            <span className="award-title">{b.title}</span>
-            <span className="award-sub num">{b.earned ? (b.earnedOn ? formatShortDate(b.earnedOn) : 'Earned') : progressText(b, units)}</span>
-          </button>
-        ))}
-      </div>
+      <CardHeader id="badges-title" title="Badges" note={shown.length ? `${earned} of ${shown.length}` : null} />
+      {BADGE_GROUPS.map(([id, title]) => {
+        const list = shown.filter((b) => b.group === id)
+        if (!list.length) return null
+        return (
+          <div className="award-group" role="group" aria-labelledby={`awards-${id}`} key={id}>
+            <h3 className="award-heading" id={`awards-${id}`}>{title}</h3>
+            <div className="award-grid">
+              {list.map((b) => (
+                <Award key={b.id} badge={b} units={units} fresh={fresh.includes(b.id)} note={b.earned && !!notes[b.id]} onClick={() => onOpen(b)} />
+              ))}
+            </div>
+          </div>
+        )
+      })}
     </section>
   )
 }
 
-/** What a badge shows: a number with a small unit, or a line icon. */
+function Award({ badge: b, units, fresh, note, onClick }) {
+  return (
+    <button
+      type="button"
+      className={`award${b.earned ? ' earned' : ''}${b.mark.top ? ' top' : ''}${fresh ? ' fresh' : ''}`}
+      onClick={onClick}
+      aria-label={`${b.title}: ${b.earned ? 'earned' : `locked, ${progressText(b, units)}`}${note ? ', with a note for you' : ''}`}
+    >
+      <span className="award-medal">
+        <BadgeMark mark={b.mark} />
+        {!b.earned && <AwardRing value={b.goal ? b.value / b.goal : 0} />}
+        {note && <span className="award-note"><Icon name="heart" size={14} /></span>}
+      </span>
+      <span className="award-title">{b.title}</span>
+      <span className="award-sub num">{b.earned ? (b.earnedOn ? formatShortDate(b.earnedOn) : 'Earned') : progressText(b, units)}</span>
+    </button>
+  )
+}
+
+/** What a badge shows: a number with a small unit, a line icon, or an icon over a number. */
 function BadgeMark({ mark }) {
+  if (mark.icon && mark.text) return <span className="award-pair" aria-hidden="true"><Icon name={mark.icon} />{mark.text}</span>
   if (mark.icon) return <Icon name={mark.icon} />
   return <span aria-hidden="true">{mark.text}{mark.unit && <small>{mark.unit}</small>}</span>
 }
@@ -230,36 +247,72 @@ function AwardRing({ value }) {
 
 const CONFETTI = Array.from({ length: 14 }, (_, i) => i)
 
-/** Full-screen moment for newly earned badges, one at a time. */
-export function BadgeCelebration({ badges, units, onDone }) {
+const GROUP_SHOWN = 9
+
+/** Someone's own words, with who they're from. */
+function BadgeNote({ note }) {
+  return (
+    <blockquote className="award-words">
+      <p>{note.body}</p>
+      {note.signed && <footer>{note.signed}</footer>}
+    </blockquote>
+  )
+}
+
+/** Full-screen moment for new badges: one to a screen, or several together (see `celebrations`). */
+export function BadgeCelebration({ steps, notes = {}, units, onDone, onSeeAll }) {
   const [i, setI] = useState(0)
-  const b = badges[i]
+  const step = steps[i]
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onDone()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onDone])
-  if (!b) return null
-  const more = badges.length - i - 1
-  const next = () => (more > 0 ? setI(i + 1) : onDone())
+  if (!step) return null
+  const after = steps[i + 1]
+  const next = () => (after ? setI(i + 1) : onDone())
+  const b = step.badge
+  const note = b && notes[b.id]
+  const title = b ? b.title : `${step.badges.length} new badges`
+  const extra = b ? 0 : step.badges.length - GROUP_SHOWN
   // Portal to <body>: an animating page (transform) would otherwise trap this fixed overlay.
   return createPortal(
-    <div className="celebrate" role="dialog" aria-modal="true" aria-label={`New badge: ${b.title}`} onClick={next}>
-      <div className="celebrate-card" key={b.id} onClick={(e) => e.stopPropagation()}>
+    <div className="celebrate" role="dialog" aria-modal="true" aria-label={b ? `${step.only ? 'A note for you' : 'New badge'}: ${title}` : title} onClick={next}>
+      <div className={`celebrate-card${b ? '' : ' many'}`} key={i} onClick={(e) => e.stopPropagation()}>
         <div className="confetti" aria-hidden="true">
           {CONFETTI.map((k) => (
             <i key={k} style={{ '--k': k }} />
           ))}
         </div>
-        <div className={`celebrate-medal${b.mark.top ? ' top' : ''}`} aria-hidden="true">
-          <BadgeMark mark={b.mark} />
-        </div>
-        <div className="eyebrow">New badge</div>
-        <h2 className="celebrate-title">{b.title}</h2>
-        <p className="muted">{b.desc}{b.weightBased ? ` (${displayWeight(b.goal, units)})` : ''}</p>
+        {b ? (
+          <>
+            <div className={`celebrate-medal${b.mark.top ? ' top' : ''}`} aria-hidden="true">
+              <BadgeMark mark={b.mark} />
+            </div>
+            <div className="eyebrow">{step.only ? 'A note for you' : 'New badge'}</div>
+            <h2 className="celebrate-title">{title}</h2>
+            {!step.only && <p className="muted">{b.desc}{b.weightBased ? ` (${displayWeight(b.goal, units)})` : ''}</p>}
+            {note && <BadgeNote note={note} />}
+          </>
+        ) : (
+          <>
+            <h2 className="celebrate-title">{title}</h2>
+            <p className="muted">From what you’ve already logged</p>
+            <ul className="award-grid celebrate-grid">
+              {step.badges.slice(0, GROUP_SHOWN).map((x) => (
+                <li key={x.id} className={`award earned${x.mark.top ? ' top' : ''}`}>
+                  <span className="award-medal"><BadgeMark mark={x.mark} /></span>
+                  <span className="award-title">{x.title}</span>
+                </li>
+              ))}
+            </ul>
+            {extra > 0 && <p className="small muted">and {extra} more in Awards</p>}
+          </>
+        )}
         <button className="btn block" autoFocus onClick={next}>
-          {more > 0 ? `Next badge (${more} more)` : 'Done'}
+          {after ? (notes[after.badge?.id] ? 'Read your note' : 'Next badge') : 'Done'}
         </button>
+        {!after && onSeeAll && <button className="link small celebrate-all" onClick={onSeeAll}>See all awards</button>}
       </div>
     </div>,
     document.body,
@@ -267,7 +320,7 @@ export function BadgeCelebration({ badges, units, onDone }) {
 }
 
 /** One badge's details, from a tap in the grid. */
-export function BadgeDetail({ badge, units, onClose }) {
+export function BadgeDetail({ badge, note, units, onClose }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -288,68 +341,10 @@ export function BadgeDetail({ badge, units, onClose }) {
               : 'Earned'
             : `Progress: ${progressText(badge, units)}`}
         </p>
+        {badge.earned && note && <BadgeNote note={note} />}
         <button className="btn gray block" autoFocus onClick={onClose}>Close</button>
       </div>
     </div>,
     document.body,
   )
-}
-
-// ---------------------------------------------------------------- seen badges
-
-const seenKey = (who) => `lili:badges-seen:${who || 'local'}`
-
-function readSeen(who) {
-  try {
-    const raw = localStorage.getItem(seenKey(who))
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-function writeSeen(who, ids) {
-  try {
-    localStorage.setItem(seenKey(who), JSON.stringify(ids))
-  } catch {
-    /* private mode: badges may celebrate again next time */
-  }
-}
-
-/**
- * Which earned badges are new on this device. The first time, everything
- * already earned is marked as seen quietly (no flood of celebrations).
- * Only call with `ready` once all the data the badges use has loaded.
- */
-export function useNewBadges(badges, ready, who) {
-  const [fresh, setFresh] = useState([])
-  const [queue, setQueue] = useState([])
-  const [kept, setKept] = useState(() => readSeen(who) || [])
-  useEffect(() => {
-    if (!ready) return
-    const seen = readSeen(who)
-    const earnedIds = badges.filter((b) => b.earned).map((b) => b.id)
-    if (seen == null) {
-      writeSeen(who, earnedIds)
-      setKept(earnedIds)
-      return
-    }
-    const found = newBadges(badges, seen)
-    if (!found.length) return
-    const all = [...new Set([...seen, ...earnedIds])]
-    writeSeen(who, all)
-    setKept(all)
-    setFresh(found.map((b) => b.id))
-    setQueue(found)
-  }, [badges, ready, who])
-  return { fresh, queue, kept, dismiss: () => setQueue([]) }
-}
-
-/**
- * Once earned, always earned: a badge stays even if its numbers later dip
- * (a higher protein target, old logs leaving the one-year window).
- */
-export function keepEarned(badges, keptIds) {
-  const kept = new Set(keptIds)
-  return badges.map((b) => (!b.earned && kept.has(b.id) ? { ...b, earned: true, value: b.goal } : b))
 }

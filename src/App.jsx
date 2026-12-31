@@ -31,6 +31,7 @@ const ExerciseSheet = named(() => import('./components/ExerciseSheet.jsx'), 'Exe
 const ExerciseLibrarySheet = named(() => import('./components/ExerciseSheet.jsx'), 'ExerciseLibrarySheet')
 import { Icon, PenguinFace, PenguinLoader } from './components/ui.jsx'
 import TabBar from './components/TabBar.jsx'
+import { AwardsProvider } from './components/Awards.jsx'
 import { applyFestive, applyLook, applyTheme, readPrefs, writePrefs } from './lib/prefs.js'
 import { guessMeal } from './lib/quicklog.js'
 import { watchKeyboard } from './lib/viewport.js'
@@ -464,6 +465,7 @@ export default function App() {
     )
     body = (
       <MimiProvider>
+      <AwardsProvider key={localMode ? 'local' : userId} who={localMode ? 'local' : userId} active={tab === 'today' || tab === 'progress'}>
         <SyncPill sync={sync} />
         {TAB_ORDER.map(show)}
         {tab !== 'coach' && <MimiPeek />}
@@ -485,6 +487,7 @@ export default function App() {
             </Suspense>
           )
         })()}
+      </AwardsProvider>
       </MimiProvider>
     )
   }

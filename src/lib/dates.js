@@ -59,6 +59,14 @@ export function formatLongDate(iso) {
 
 const MONTH_FMT = new Intl.DateTimeFormat('en-GB', { month: 'short' })
 
+const LONG_MONTH_FMT = new Intl.DateTimeFormat('en-GB', { month: 'long' })
+
+/** "December", or "Dec" when short ("Sept" is cut to three letters like the rest). */
+export function formatMonth(iso, length = 'long') {
+  const d = parseISODate(iso)
+  return length === 'short' ? MONTH_FMT.format(d).slice(0, 3) : LONG_MONTH_FMT.format(d)
+}
+
 // Goal dates can be years away: "12 Mar" this year, "Mar ’28" otherwise
 // (short enough for a third-width stat tile).
 export function formatEta(iso, todayIso) {

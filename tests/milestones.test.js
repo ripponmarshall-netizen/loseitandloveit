@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { STEP_KG, buildMilestones, computeBadges, longestStreak, milestoneProgress, newBadges, streakReachedOn } from '../src/lib/milestones.js'
+import {
+  BADGE_GROUPS, STEP_KG, awardInputs, buildMilestones, celebrations, computeBadges, keepEarned, longestStreak, milestoneProgress, newBadges, notesByBadge, returnDates, seenIdsOf, streakReachedOn,
+} from '../src/lib/milestones.js'
 import { lbToKg, trendSeries } from '../src/lib/calc.js'
-import { addDays } from '../src/lib/dates.js'
+import { addDays, formatMonth } from '../src/lib/dates.js'
 
 const series = (pairs) => pairs.map(([date, trend]) => ({ date, trend, weight: trend }))
 
@@ -112,4 +114,134 @@ test('streak badges forgive a rest day a week, like the Dashboard streak', () =>
   assert.equal(by['streak-7'].earned, true)
   assert.equal(by['streak-7'].earnedOn, '2026-10-08')
   assert.equal(by['streak-30'].value, 11)
+})
+
+const byId = (list) => Object.fromEntries(list.map((b) => [b.id, b]))
+const logged = (from, n, skip = () => false) =>
+  Object.fromEntries(Array.from({ length: n }, (_, i) => addDays(from, i)).filter((_, i) => !skip(i)).map((d) => [d, { calories: 1800, protein: 60 }]))
+
+test('longer runs: 60, 100 and 365 days, with a rest day a week', () => {
+  const start = '2026-01-01'
+  // Every 7th day off: 366 logged days take 426 calendar days.
+  const daily = logged(start, 426, (i) => i % 7 === 6)
+  const by = byId(computeBadges({ daily, today: addDays(start, 425) }))
+  for (const n of [60, 100, 365]) assert.equal(by[`streak-${n}`].earned, true, `${n} days`)
+  assert.equal(by['streak-60'].earnedOn, addDays(start, 68)) // 60 logged and 9 rests, counted from 0
+  const short = byId(computeBadges({ daily: logged(start, 59), today: addDays(start, 58) }))
+  assert.equal(short['streak-60'].earned, false)
+  assert.equal(short['streak-60'].value, 59)
+})
+
+test('25 and 50 workouts', () => {
+  const workouts = Array.from({ length: 49 }, (_, i) => ({ log_date: addDays('2026-10-01', i) }))
+  const by = byId(computeBadges({ workouts }))
+  assert.equal(by['workout-25'].earnedOn, '2026-10-25')
+  assert.equal(by['workout-50'].earned, false)
+  assert.equal(by['workout-50'].value, 49)
+})
+
+test('water: the first full day, then 7 and 30 at the goal, in a row or not', () => {
+  const dailyLogs = Array.from({ length: 16 }, (_, i) => ({ log_date: addDays('2026-10-01', i), water_ml: i % 2 ? 2499 : 2500 }))
+  const { water } = awardInputs({ dailyLogs })
+  const by = byId(computeBadges({ water, waterGoal: 2500 }))
+  assert.equal(by['water-1'].earnedOn, '2026-10-01')
+  assert.equal(by['water-7'].earnedOn, '2026-10-13')
+  assert.equal(by['water-30'].value, 8)
+  assert.equal(byId(computeBadges({ water, waterGoal: 0 }))['water-1'].earned, false) // no goal yet
+})
+
+test('balance: 7 days of mood check-ins, whatever the mood, and 25 different foods', () => {
+  const moods = [0, 0, 1, 2, 3].map((i) => ({ log_date: addDays('2026-10-01', i), mood: 1 }))
+  const dailyLogs = [4, 5].map((i) => ({ log_date: addDays('2026-10-01', i), mood: 5 })).concat({ log_date: '2026-10-09', steps: 9000 })
+  assert.equal(awardInputs({ moods, dailyLogs }).moodDates.length, 6) // two in a day count once; steps aren't a check-in
+  const entries = [
+    ['Ackee & saltfish', '2026-10-03'], ['ackee  saltfish', '2026-10-01'], ['Mango', '2026-10-02'],
+    ['Quick add', '2026-10-02', 'quick'], ['', '2026-10-02'],
+  ].map(([name, log_date, source]) => ({ name, log_date, source, calories: 100, servings: 1 }))
+  assert.deepEqual(awardInputs({ entries }).newFoodDates, ['2026-10-01', '2026-10-02'])
+  const foods = Array.from({ length: 25 }, (_, i) => addDays('2026-10-01', i))
+  const by = byId(computeBadges({ newFoodDates: foods, moodDates: foods.slice(0, 7) }))
+  assert.equal(by['foods-25'].earnedOn, '2026-10-25')
+  assert.equal(by['mood-7'].earnedOn, '2026-10-07')
+})
+
+test('welcome back: after a whole week away, hidden until then, and again next time', () => {
+  assert.deepEqual(returnDates(['2026-10-01', '2026-10-08']), []) // six days with nothing
+  assert.deepEqual(returnDates(['2026-10-01', '2026-10-09', '2026-10-10', '2026-11-20']), ['2026-10-09', '2026-11-20'])
+  const { activeDates } = awardInputs({
+    weights: [{ log_date: '2026-10-01' }], workouts: [{ log_date: '2026-10-04', source: 'apple' }], dailyLogs: [{ log_date: '2026-10-05', water_ml: 0, steps: 4000 }, { log_date: '2026-10-09', water_ml: 250 }],
+  })
+  assert.deepEqual(activeDates, ['2026-10-01', '2026-10-09']) // imports aren't being here; one glass is
+  assert.equal(byId(computeBadges({ activeDates: ['2026-10-01'] })).back.secret, true)
+
+  const once = computeBadges({ activeDates })
+  assert.deepEqual(newBadges(once, []).map((b) => b.id), ['back'])
+  const seen = once.filter((b) => b.earned).flatMap(seenIdsOf)
+  assert.deepEqual(newBadges(once, seen), [])
+  const twice = computeBadges({ activeDates: [...activeDates, '2026-12-01'] })
+  assert.deepEqual(newBadges(twice, seen).map((b) => b.id), ['back'])
+})
+
+test('a badge for every month with 20 days logged, and always one still to earn', () => {
+  assert.equal(formatMonth('2026-09-01', 'short'), 'Sep')
+  const months = (daily, today) => computeBadges({ daily, today }).filter((b) => b.group === 'month')
+  // Part way through: this month only.
+  let m = months(logged('2026-12-01', 10), '2026-12-10')
+  assert.deepEqual(m.map((b) => [b.id, b.title, b.earned, b.value]), [['month-2026-12', 'December', false, 10]])
+  // Won on the 20th day: next month opens.
+  m = months(logged('2026-12-01', 20), '2026-12-20')
+  assert.deepEqual(m.map((b) => [b.id, b.earned]), [['month-2027-01', false], ['month-2026-12', true]])
+  assert.equal(m[1].earnedOn, '2026-12-20')
+  assert.equal(m[0].title, 'January')
+  // Still possible to the very last day, today included…
+  assert.deepEqual(months(logged('2026-12-12', 19), '2026-12-31').map((b) => b.id), ['month-2026-12'])
+  // …and out of reach it steps aside instead of showing a miss.
+  assert.deepEqual(months(logged('2026-12-12', 18), '2026-12-31').map((b) => b.id), ['month-2027-01'])
+  // Earned months stay, with their year once it's over; missed ones don't show.
+  const long = { ...logged('2026-10-01', 31), ...logged('2026-11-01', 19), ...logged('2026-12-01', 31) }
+  assert.deepEqual(months(long, '2027-01-02').map((b) => b.title), ['January', 'December 2026', 'October 2026'])
+})
+
+test('once earned, always earned, even a month that has left the log', () => {
+  const badges = computeBadges({ daily: logged('2026-12-01', 3), today: '2026-12-03' })
+  const kept = keepEarned(badges, ['streak-7', 'month-2026-10', 'month-2025-11', 'note:goal', 'back:2026-10-09'], '2026-12-03')
+  const by = byId(kept)
+  assert.equal(by['streak-7'].earned, true)
+  assert.equal(by['month-2026-10'].earned, true)
+  assert.equal(by['month-2025-11'].title, 'November 2025')
+  assert.deepEqual(kept.filter((b) => b.group === 'month').map((b) => b.id), ['month-2026-12', 'month-2026-10', 'month-2025-11'])
+  assert.equal(kept.length, badges.length + 2)
+  assert.deepEqual(keepEarned(badges, [], '2026-12-03'), badges)
+})
+
+test('every badge has a place, a unique id and a goal', () => {
+  const badges = computeBadges({ today: '2026-12-03', milestones: buildMilestones({ startKg: 100, goalKg: 80, units: 'metric' }), startKg: 100, goalKg: 80 })
+  const groups = BADGE_GROUPS.map(([id]) => id)
+  assert.equal(new Set(badges.map((b) => b.id)).size, badges.length)
+  assert.ok(badges.every((b) => groups.includes(b.group) && b.goal > 0 && b.title && b.desc && (b.mark.icon || b.mark.text)))
+  // The 13 there were before are all still here, under the same ids, so nothing celebrates twice.
+  for (const id of ['weigh-1', 'streak-3', 'step-1', 'protein-7', 'streak-7', 'weigh-10', 'workout-1', 'pct-5', 'workout-10', 'pct-10', 'halfway', 'streak-30', 'goal']) assert.ok(badges.some((b) => b.id === id), id)
+})
+
+test('celebrations: one or two on their own, more on one screen, and notes with their badge', () => {
+  const b = (id, earned = true, more = {}) => ({ id, earned, ...more })
+  const shape = (steps) => steps.map((s) => (s.badges ? s.badges.map((x) => x.id) : s.only ? `${s.badge.id} note` : s.badge.id))
+  const notes = notesByBadge([{ badge_id: 'c', body: ' Placeholder ', signed: '' }, { badge_id: 'x', body: '  ' }, null])
+  assert.deepEqual(notes, { c: { body: 'Placeholder', signed: null } })
+  const list = [b('a'), b('b'), b('c'), b('d', false)]
+  // Several at once share a screen; the one with a note gets its own after it.
+  let steps = celebrations(list, [], notes)
+  assert.deepEqual(shape(steps), [['a', 'b', 'c'], 'c note'])
+  assert.deepEqual(celebrations(list, steps.flatMap((s) => s.ids), notes), [])
+  // One new badge shows its own note, once.
+  steps = celebrations(list, ['a', 'b'], notes)
+  assert.deepEqual(shape(steps), ['c'])
+  assert.deepEqual(steps[0].ids, ['c', 'note:c'])
+  // No notes, or none yet: the badge doesn't wait. The note shows when it arrives.
+  steps = celebrations(list, ['a', 'b'], {})
+  assert.deepEqual(steps[0].ids, ['c'])
+  assert.deepEqual(shape(celebrations(list, ['a', 'b', 'c'], notes)), ['c note'])
+  // A note for something not earned yet stays put.
+  assert.deepEqual(celebrations(list, ['a', 'b', 'c'], { d: { body: 'Later' } }), [])
+  assert.deepEqual(notesByBadge(undefined), {})
 })

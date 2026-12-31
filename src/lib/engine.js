@@ -888,6 +888,10 @@ export function createEngine({ initial, persist, onWrite = () => {}, profileId =
     async getAiUsage() {
       return null
     },
+    // Notes written for this person's big awards live in the account (see db.js).
+    async listAwardNotes() {
+      return []
+    },
 
     async exportAll() {
       const out = { app: 'loseitandloveit', version: 1, exported_at: now(), profile: copy(db.profile) }
