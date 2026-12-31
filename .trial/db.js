@@ -25,7 +25,7 @@ function seed() {
     const weekend = [0, 6].includes(new Date(`${d}T12:00:00`).getDay())
     for (const meal of Object.keys(MEALS)) {
       if (i === 0 && meal === 'dinner' && !q.has('full')) continue
-      const [name, serving, calories, protein_g, carbs_g, fat_g] = MEALS[meal][(i + meal.length) % 3]
+      const [name, serving, calories, protein_g, carbs_g, fat_g] = MEALS[meal][(i === 0 ? 1 : i + meal.length) % 3]
       const k = i === 0 ? 1 : 1 + 0.12 * wobble(i, meal.length) + (weekend ? 0.22 : 0)
       s.entries.push({ id: id(), log_date: d, meal, name, serving, servings: 1, calories: Math.round(calories * k), protein_g: Math.round(protein_g * k), carbs_g: Math.round(carbs_g * k), fat_g: Math.round(fat_g * k), source: 'app', food_id: null, created_at: at(d, HOUR[meal]) })
     }
@@ -36,7 +36,7 @@ function seed() {
   }
   const plan = q.get('tiles') !== '5'
   if (plan) for (let w = 6; w >= 1; w--) s.doses.push({ id: id(), log_date: addDays(today, -w * 7 + 3), taken_at: at(addDays(today, -w * 7 + 3), 8), med: 'other', med_name: 'Sample medicine', route: 'injection', dose: 1, unit: 'mg', created_at: at(addDays(today, -w * 7 + 3), 8) })
-  s.insights.push({ id: id(), log_date: today, headline: 'Protein is on track', tips: [{ kind: 'water', text: 'Two more glasses gets you to your water goal.', amount: 500 }, { kind: 'food', text: 'Steamed fish tonight would close your protein.' }], fingerprint: '', dismissed: false, created_at: new Date(Date.now() - 6e5).toISOString() })
+  s.insights.push({ id: id(), log_date: today, headline: 'Water next, then dinner', tips: [{ kind: 'water', text: 'Two more glasses gets you to your water goal.', amount: 500 }, { kind: 'food', text: 'Steamed fish tonight would lift your protein.' }], fingerprint: '', dismissed: false, created_at: new Date(Date.now() - 6e5).toISOString() })
   s.coach_messages.push({ id: id(), role: 'user', content: 'Healthier cookshop order?', created_at: at(addDays(today, -1), 12) }, { id: id(), role: 'assistant', content: 'Go for **stewed or baked chicken** with half the rice and peas, and ask for extra vegetables. That keeps the protein and drops roughly 200 kcal.', created_at: at(addDays(today, -1), 12, 1) })
   s.profile = {
     id: 'trial', display_name: 'Sam', sex: 'male', birth_year: 1990, height_cm: 178, start_weight_kg: 88.4, goal_weight_kg: 78, activity_level: 'moderate', weekly_rate_kg: 0.45, units: 'imperial',

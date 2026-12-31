@@ -40,7 +40,7 @@ const all = async (opt, tag) => {
   await shot(page, `${tag}-1today`); await overflow(page, `${tag} today`)
   const dock = page.locator('.page .log-dock'); await dock.evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 70)); await page.waitForTimeout(250)
   await shot(page, `${tag}-2tiles`)
-  await tab(page, 'Progress'); await shot(page, `${tag}-3progress`); await overflow(page, `${tag} progress`)
+  await tab(page, 'Progress'); await page.waitForTimeout(900); await shot(page, `${tag}-3progress`); await overflow(page, `${tag} progress`)
   for (const [name, n] of [['Food', 4], ['Habits', 5]]) {
     await page.locator('.progress-tabs').getByText(name, { exact: true }).click(); await page.waitForTimeout(500)
     if (name === 'Habits') await page.getByText('Your week’s rhythm').evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 90))
@@ -48,7 +48,7 @@ const all = async (opt, tag) => {
     await page.waitForTimeout(300); await shot(page, `${tag}-${n}${name.toLowerCase()}`); await overflow(page, `${tag} ${name}`)
   }
   await page.evaluate(() => window.scrollTo(0, 0))
-  await tab(page, 'Mimi'); await shot(page, `${tag}-6mimi`); await overflow(page, `${tag} mimi`)
+  await tab(page, 'Mimi'); await page.waitForTimeout(900); await shot(page, `${tag}-6mimi`); await overflow(page, `${tag} mimi`)
   if (opt.build === 'before') await tab(page, 'Settings')
   else { await page.locator('.page:not([hidden]) .head-avatar').click(); await page.waitForTimeout(450) }
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(200)
@@ -117,6 +117,16 @@ for (const look of ['blossom', 'classic']) for (const w of [402, 320]) await ste
     if (!(await page.locator('.sheet').count())) fail(look, w, id, 'tile opens nothing')
     await page.keyboard.press('Escape'); await page.waitForTimeout(500)
   }
+  await ctx.close()
+})
+// ---- the frame it has inside a page like the trial's: no storage at all
+await step('no storage', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 402, height: 780 }, hasTouch: true })
+  const page = await ctx.newPage(); page.on('pageerror', (e) => fail('frame', e.message))
+  await page.setContent('<iframe sandbox="allow-scripts" style="border:0;width:100%;height:760px" src="http://127.0.0.1:4173/single.html"></iframe>')
+  const f = page.frameLocator('iframe'); await f.locator('.tab-bar').waitFor({ timeout: 20000 })
+  await f.locator('.head-avatar').first().click(); await page.waitForTimeout(900); await shot(page, 'frame')
+  if (!(await f.locator('.head-back').isVisible())) fail('frame', 'Settings did not open')
   await ctx.close()
 })
 console.log(problems.length ? `PROBLEMS ${problems.length}` : 'ALL GOOD')

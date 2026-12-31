@@ -23,6 +23,7 @@ jobs:
       - run: |
           MIMI=$PWD OUT=$PWD/site/after npx vite build --config .trial/vite.config.mjs --configLoader native
           MIMI=$PWD/before OUT=$PWD/site/before npx vite build --config .trial/vite.config.mjs --configLoader native
+          node .trial/single.mjs site/after site/single.html
       - run: npm i --no-save playwright && npx playwright install --with-deps ${{ matrix.engine }}
       - run: |
           (cd site && python3 -m http.server 4173 >/dev/null 2>&1 &)
