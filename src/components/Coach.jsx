@@ -111,7 +111,7 @@ export default function Coach({ active = true }) {
   if (mode !== 'cloud') {
     return (
       <div>
-        <PageHeader lead={<PenguinFace size={44} />} eyebrow="Your coach · Mimi the Penguin" title="Mimi">
+        <PageHeader lead={<PenguinFace size={44} />} eyebrow="Your coach" title="Mimi">
           <ProfileButton />
         </PageHeader>
         <section className="card empty-state">
@@ -196,7 +196,7 @@ export default function Coach({ active = true }) {
 
   return (
     <div>
-      <PageHeader lead={<PenguinFace size={44} />} eyebrow="Your coach · Mimi the Penguin" title="Mimi">
+      <PageHeader lead={<PenguinFace size={44} />} eyebrow="Your coach" title="Mimi">
         {messages?.length > 0 && !busy && (
           <button className="btn sm gray" onClick={clear}>Clear</button>
         )}
