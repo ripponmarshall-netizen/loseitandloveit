@@ -7,6 +7,8 @@ import { displayWeight, isValidWeightKg, latestWeighIn, lbToKg, weeklyRate, weig
 import { MEAL_ICON, MEAL_LABEL } from '../lib/meals.js'
 import { useDay } from '../lib/useDay.js'
 import { useWater, useWaterTarget } from './Checkin.jsx'
+import { useBlossom } from './Blossom.jsx'
+import { Sparkline } from './Charts.jsx'
 import { Icon } from './ui.jsx'
 
 /**
@@ -159,7 +161,7 @@ function useDockItems(date, q) {
     },
     {
       id: 'weight', icon: 'scale', label: 'Weight', value: shownKg ? weightValue(shownKg, units).toFixed(1) : '—', unit: shownKg ? weightUnit(units) : '',
-      done: weighIn, onClick: () => openSheet('weight', { date }),
+      done: weighIn, onClick: () => openSheet('weight', { date }), spark: upTo.slice(-30).map((p) => p.trend),
       aria: shownKg ? `Weight ${displayWeight(shownKg, units)}${signedRate ? `, trend ${signedRate}` : ''}` : 'Log a weigh-in',
     },
     plan && {
@@ -170,6 +172,10 @@ function useDockItems(date, q) {
   ].filter(Boolean)
 }
 
+// Blossom's tiles come in two widths, three columns to a row: [food, water] / [workout, mood] / [weight, dose],
+// or without a dose [food, water] / [workout, mood, weight]. Either way every row is full.
+const WIDE = { 5: ['meal'], 6: ['meal', 'mood', 'weight'] }
+
 /**
  * The one logging surface, on the Dashboard and in the + sheet: type anything
  * (AI handles food), or tap a shortcut that also shows the day's status.
@@ -178,17 +184,20 @@ export function LogDock({ date, onDone, autoFocus = false }) {
   const { mode } = useApp()
   const q = useQuickLog(date, { onDone })
   const items = useDockItems(date, q)
+  const wide = (useBlossom() && WIDE[items.length]) || []
   return (
     <section className="log-dock">
       <QuickLogField q={q} autoFocus={autoFocus} placeholder={mode === 'cloud' ? 'What did you eat or do?' : 'Patty, 2 glasses water…'} />
       <div className="dock-row">
         {items.map((it) => (
-          <button key={it.id} type="button" data-id={it.id} className={`dock-item${it.done ? ' done' : ''}${it.alert ? ' alert' : ''}`} onClick={it.onClick} aria-label={it.aria}>
+          <button key={it.id} type="button" data-id={it.id} className={`dock-item${wide.includes(it.id) ? ' wide' : ''}${it.done ? ' done' : ''}${it.alert ? ' alert' : ''}`} onClick={it.onClick} aria-label={it.aria}>
             <span className="dock-label"><Icon name={it.done && it.id !== 'mood' ? 'check' : it.icon} strokeWidth={it.done && it.id !== 'mood' ? 2.4 : 1.6} />{it.label}</span>
             <span className={`dock-value num ellipsis${it.value === '—' ? ' none' : ''}`}>
               {it.value === '—' ? 'Log' : it.value}
               {it.unit && <span className="dock-unit"> {it.unit}</span>}
             </span>
+            {wide.includes(it.id) && <Icon name="right" className="dock-go" strokeWidth={2} />}
+            {wide.includes(it.id) && it.spark?.length > 1 && <Sparkline className="dock-spark" values={it.spark} color="var(--weight)" width={84} height={32} />}
           </button>
         ))}
       </div>

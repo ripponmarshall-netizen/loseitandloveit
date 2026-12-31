@@ -6,6 +6,7 @@ import { buildRefs, correctionRefs } from '../lib/foodSearch.js'
 import { BUILTIN_FOODS } from '../data/foods.js'
 import { glp1Plan } from '../lib/glp1.js'
 import { Icon, MiniMarkdown, PageHeader, Penguin, PenguinFace, Spinner, Thinking } from './ui.jsx'
+import { ProfileButton } from './ProfileButton.jsx'
 import MimiCheckin, { useMimi } from './MimiCheckin.jsx'
 
 const GLP1_PROMPTS = [
@@ -110,7 +111,9 @@ export default function Coach({ active = true }) {
   if (mode !== 'cloud') {
     return (
       <div>
-        <PageHeader lead={<PenguinFace size={44} />} eyebrow="Your coach · Mimi the Penguin" title="Mimi" />
+        <PageHeader lead={<PenguinFace size={44} />} eyebrow="Your coach · Mimi the Penguin" title="Mimi">
+          <ProfileButton />
+        </PageHeader>
         <section className="card empty-state">
           <div className="pg-wrap">
             <Penguin kind="thinking" size={130} />
@@ -197,6 +200,7 @@ export default function Coach({ active = true }) {
         {messages?.length > 0 && !busy && (
           <button className="btn sm gray" onClick={clear}>Clear</button>
         )}
+        <ProfileButton />
       </PageHeader>
 
       {messages === null ? (

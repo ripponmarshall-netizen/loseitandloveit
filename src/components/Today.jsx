@@ -7,16 +7,17 @@ import { dailyNudge, glp1Plan } from '../lib/glp1.js'
 import { useDay } from '../lib/useDay.js'
 import { useWater, useWaterTarget } from './Checkin.jsx'
 import { LogDock } from './QuickLog.jsx'
-import { Avatar, CountUp, Icon, PageHeader, SectionTitle, Sheet, Stepper, useSheetClose } from './ui.jsx'
+import { CountUp, Icon, PageHeader, SectionTitle, Sheet, Stepper, useSheetClose } from './ui.jsx'
 import { ThisWeek, WeekRecapCard, useGoalCheer, useRecentLog } from './Motivation.jsx'
 import { MacroSplit } from './MealBreakdown.jsx'
+import { ProfileButton } from './ProfileButton.jsx'
 import { DayRing, MacroPills, PetalBurst, RingFigure, WeekStrip, greeting, useBlossom } from './Blossom.jsx'
 import { BigNumber, Digits, Rows, TextSwap, Tick } from './Motion.jsx'
 
 const fmt = (n) => Math.round(n).toLocaleString('en-GB')
 
 export default function Today() {
-  const { store, date, setDate, today, targets, bumpData, openAdd, openSheet, openProgress, toast, profile, setTab } = useApp()
+  const { store, date, setDate, today, targets, bumpData, openAdd, openSheet, openProgress, toast, profile } = useApp()
   const blossom = useBlossom()
   const day = useDay(date)
   const [editing, setEditing] = useState(null)
@@ -95,17 +96,10 @@ export default function Today() {
     shownDate.current = date
   }
 
-  const avatar = (
-    <button className="head-avatar" aria-label="Your profile and settings" onClick={() => setTab('settings')}>
-      <Avatar profile={profile} size={blossom ? 48 : 38} />
-    </button>
-  )
-
   return (
     <div className="dashboard">
       <PageHeader
         title={formatDayLabel(date, today)}
-        lead={blossom ? avatar : null}
         eyebrow={isToday ? (blossom ? greeting(profile.display_name) : formatLongDate(date)) : <button className="eyebrow eyebrow-link" onClick={() => setDate(today)}>Back to today</button>}
       >
         <div className="day-nav">
@@ -116,7 +110,7 @@ export default function Today() {
             <Icon name="right" />
           </button>
         </div>
-        {!blossom && avatar}
+        <ProfileButton />
       </PageHeader>
 
       {blossom && <WeekStrip recent={recent} date={date} today={today} onPick={setDate} />}

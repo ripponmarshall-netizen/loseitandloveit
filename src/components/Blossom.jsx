@@ -27,8 +27,10 @@ const pointAt = (deg) => {
 export function DayRing({ meals, target, children }) {
   const arcs = ringArcs(MEALS.map((key, i) => ({ key, kcal: meals[i] })), target)
   const c = RING.size / 2
+  // The glow in the middle rises with the day: full once the target is eaten.
+  const eaten = target > 0 ? Math.min(1, meals.reduce((s, k) => s + k, 0) / target) : 0
   return (
-    <span className="day-ring">
+    <span className="day-ring" style={{ '--f': eaten }}>
       <svg viewBox={`0 0 ${RING.size} ${RING.size}`} aria-hidden="true">
         {arcs.map((a, i) => (
           <circle

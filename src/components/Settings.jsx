@@ -18,6 +18,7 @@ import {
   useProfileForm,
 } from './ProfileForm.jsx'
 import { Avatar, Icon, ListRow, ListSection, MenuRow, PageHeader, Segmented, Sheet, Spinner, ToggleRow, useSheetClose } from './ui.jsx'
+import { TAB_LABEL } from './TabBar.jsx'
 import { summariseFoodFeedback } from '../lib/foodSearch.js'
 import { photoToAvatar } from '../lib/image.js'
 import { FREQUENCY_LABEL } from '../data/glp1.js'
@@ -69,7 +70,7 @@ function syncDetail(sync) {
 
 export default function Settings() {
   const app = useApp()
-  const { store, mode, session, profile, saveProfile, series, currentWeightKg, weights, targets, toast, signOut, today, bumpData, reloadWeights, units, prefs, setPrefs, openSheet, sync } = app
+  const { store, mode, session, profile, saveProfile, series, currentWeightKg, weights, targets, toast, signOut, today, bumpData, reloadWeights, units, prefs, setPrefs, openSheet, sync, setTab, backTab } = app
   const [usage, setUsage] = useState(null)
   const [sheet, setSheet] = useState(null) // 'plan' | 'body' | 'notes' | 'password' | 'photo'
   const importRef = useRef()
@@ -161,7 +162,15 @@ export default function Settings() {
 
   return (
     <div>
-      <PageHeader eyebrow="Plan, data and account" title="Settings" />
+      <PageHeader
+        eyebrow="Plan, data and account"
+        title="Settings"
+        lead={
+          <button className="icon-btn head-back" aria-label={`Back to ${TAB_LABEL[backTab]}`} onClick={() => setTab(backTab)}>
+            <Icon name="left" />
+          </button>
+        }
+      />
 
       {/* Profile header */}
       <div className="profile-card">
