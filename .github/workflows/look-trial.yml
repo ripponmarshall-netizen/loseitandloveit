@@ -1,0 +1,32 @@
+# Temporary: looks at the new design in real browser engines. Not part of the pull request.
+name: Look trial
+on:
+  push:
+    branches: [look-trial]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: main, path: before }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && (cd before && npm ci)
+      - run: |
+          MIMI=$PWD OUT=$PWD/site/after npx vite build --config .trial/vite.config.mjs --configLoader native
+          MIMI=$PWD/before OUT=$PWD/site/before npx vite build --config .trial/vite.config.mjs --configLoader native
+      - run: npm i --no-save playwright && npx playwright install --with-deps ${{ matrix.engine }}
+      - run: |
+          (cd site && python3 -m http.server 4173 >/dev/null 2>&1 &)
+          sleep 1
+          node .trial/shots.mjs ${{ matrix.engine }}
+      - if: always()
+        run: tar -C shots -cz . | base64 -w 200 | sed 's/^/@@/'
