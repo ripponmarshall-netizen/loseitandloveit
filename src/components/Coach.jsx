@@ -14,11 +14,13 @@ const GLP1_PROMPTS = [
   'Am I eating enough protein?',
   'Exercise plan to keep muscle on my GLP-1',
   'Review my last 7 days',
+  'How has this month compared with last month?',
   'Small high-protein Jamaican meals',
 ]
 
 const PROMPTS = [
   'Review my last 7 days',
+  'How has this month compared with last month?',
   'What should I eat for the rest of today?',
   'Plan my meals for a busy day',
   "Why isn't my weight moving?",
@@ -148,17 +150,19 @@ export default function Coach({ active = true }) {
     try {
       setMessages((m) => [...(m || []), saved])
       setStreaming('')
-      const [context, foods, feedback] = await Promise.all([
+      const [context, foods, feedback, waiting] = await Promise.all([
         buildCoachContext({ store, profile: app.profile, series: app.series, weights: app.weights, targets: app.targets, today: app.today }),
         store.listFoods().catch(() => []),
         store.listFoodFeedback().catch(() => []),
+        // She looks up older logs in the account, so send what's still on the phone.
+        store.pushWaiting(),
       ])
       const mine = [...correctionRefs(feedback), ...foods]
       abortRef.current = new AbortController()
       const reply = await streamCoach({
         message: question,
         history: prior,
-        context,
+        context: { ...context, changes_not_synced_yet: waiting || undefined },
         refs: buildRefs(BUILTIN_FOODS, mine),
         sources: { usda: prefs.usda, off: prefs.off },
         onText: setStreaming,
@@ -212,8 +216,8 @@ export default function Coach({ active = true }) {
               </div>
               <p className="headline">Hi, I’m Mimi the Penguin</p>
               <p className="small muted">
-                Your coach. Ask me about food, exercise, your numbers{onGlp1 ? ', your GLP-1 medicine' : ''} or how you’re feeling. I can see your targets, the last two weeks of
-                logs, check-ins and weight trend, and I check foods against USDA and Open Food Facts.
+                Your coach. Ask me about food, exercise, your numbers{onGlp1 ? ', your GLP-1 medicine' : ''} or how you’re feeling. I can look back through
+                everything you’ve logged since you started, and I check foods against USDA and Open Food Facts.
               </p>
               <p className="tiny muted">
                 General guidance, not medical advice. Check with your doctor if you have a medical condition or take medication.
