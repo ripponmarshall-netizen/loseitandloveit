@@ -743,7 +743,7 @@ details[open] > summary { margin-bottom: var(--sp-3); }
    One response to a finger everywhere: in fast, back out on a spring.
    --press sets how far each kind of thing gives. */
 
-.btn, .chip, .icon-btn, .meal-add, .send-btn, .avatar-btn, .head-avatar, .tab-item,
+.btn, .chip, .icon-btn, .meal-add, .send-btn, .avatar-btn, .head-avatar, .tab-log,
 .mood-btn, .water-less, button.card, .repeat-card, .award-medal, .chart-style button, .profile-card-btn {
   transition-property: transform, opacity, background-color, box-shadow, color;
   transition-duration: var(--dur-slow), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast);
@@ -751,15 +751,20 @@ details[open] > summary { margin-bottom: var(--sp-3); }
 }
 .btn, .chip, .mood-btn, .award-medal { --press: 0.97; }
 button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
-.icon-btn, .meal-add, .send-btn, .avatar-btn, .head-avatar, .tab-item, .water-less, .chart-style button { --press: 0.92; }
+.icon-btn, .meal-add, .send-btn, .avatar-btn, .head-avatar, .tab-log, .water-less, .chart-style button { --press: 0.92; }
 .btn:active:not(:disabled), .chip:active, .icon-btn:active:not(:disabled), .meal-add:active,
-.send-btn:active:not(:disabled), .avatar-btn:active, .head-avatar:active, .tab-item:active,
+.send-btn:active:not(:disabled), .avatar-btn:active, .head-avatar:active, .tab-log:active,
 .mood-btn:active, .water-less:active:not(:disabled), button.card:active, .repeat-card:active:not(:disabled),
 .award:active .award-medal, .chart-style button:active, .profile-card-btn:active {
   transform: scale(var(--press));
   transition-duration: var(--dur-press);
 }
 .btn:active:not(:disabled) { opacity: 0.85; }
+/* Tabs widen as they open, so they have their own list */
+.tab-item { transition: flex-grow 0.42s var(--spring), color var(--dur-fast) var(--ease); }
+.tab-label { transition: max-width 0.42s var(--spring), margin 0.42s var(--spring), opacity var(--dur-fast) var(--ease); }
+.tab-glyph { transition: transform var(--dur-slow) var(--spring-snappy); }
+.tab-item:active .tab-glyph { transform: scale(0.88); transition-duration: var(--dur-press); }
 /* Flat rows dim instead of shrinking */
 .hero, .goal-col, .week-row, .dock-item, .meal-open { transition: opacity var(--dur-fast); }
 :is(.hero, .goal-col, .week-row, .dock-item, .meal-open):active { opacity: 0.55; transition: none; }
@@ -888,7 +893,14 @@ button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
 
 .day-nav { display: flex; align-items: center; }
 .day-nav .icon-btn { width: 38px; height: 40px; }
-.head-avatar { border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; display: grid; }
+/* The way into Settings, on every page: the picture with a small gear on it */
+.head-avatar { position: relative; flex: none; min-width: 44px; min-height: 44px; border: 0; padding: 0; background: none; cursor: pointer; border-radius: 50%; display: grid; place-items: center; }
+.head-gear {
+  position: absolute; right: -2px; bottom: -1px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--card-2); color: var(--text); box-shadow: 0 0 0 1px var(--sep), 0 0 0 2.5px var(--bg);
+}
+.head-gear svg { width: 13px; height: 13px; }
+.head-back { width: 44px; height: 44px; margin-left: -12px; }
 
 /* What's left today, set big, over the day line */
 .hero { display: block; width: 100%; border: 0; background: none; padding: 0; color: inherit; text-align: left; font: inherit; cursor: pointer; }
@@ -951,6 +963,7 @@ button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
 .dock-value.none { font-weight: 450; color: var(--text-2); }
 .dock-unit { font-size: 13px; font-weight: 450; color: var(--text-2); letter-spacing: 0; }
 .dock-item.done .dock-label svg { color: var(--good); }
+.dock-go, .dock-spark { display: none; } /* Blossom's wide tiles (blossom.css) */
 .dock-item.alert .dock-value, .dock-item.alert .dock-label svg { color: var(--accent-ink); }
 
 /* This week: the seven days, the streak and the balance */
@@ -1089,7 +1102,10 @@ button.card, .repeat-card, .profile-card-btn { --press: 0.985; }
   transition: opacity var(--dur-fast) var(--ease);
 }
 .chart-bar.neg { transform-origin: 50% 0; }
-.chart-bar.dim { opacity: 0.38; }
+.chart-bar.dim, .chart-week.dim { opacity: 0.38; }
+.chart-week { transition: opacity var(--dur-fast) var(--ease); }
+.chart text.chart-value { fill: var(--text); font-size: 12px; font-weight: 640; }
+.chart-bars:has(.chart-week) ~ text { font-size: 12.5px; }
 @keyframes bar-grow { from { transform: scaleY(0); } }
 
 /* 100% stacked bars (macro mix) */
@@ -1569,13 +1585,13 @@ button.mimi-tip { cursor: pointer; }
 @keyframes pg-pop { 0% { opacity: 0; transform: scale(0.4); } 20%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.9); } }
 @keyframes pg-bounce { 0%, 100% { transform: none; } 40% { transform: translateY(-4px); } }
 
-/* ============================================================ tab bar: docked, always on screen, Log in the middle */
+/* ============================================================ tab bar: always on screen, three tabs and the + beside them
+   Only the current tab shows its name (--grow: how much wider that makes it; lib/tabSlots.js). */
 
 .tab-bar {
   position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
-  height: var(--nav-space); padding: 0 max(8px, calc((100% - 560px) / 2)) var(--tab-safe);
-  display: grid; grid-template-columns: repeat(5, 1fr); align-items: stretch;
-  isolation: isolate; touch-action: none;
+  height: var(--nav-space); padding: 0 max(12px, calc((100% - 560px) / 2)) var(--tab-safe);
+  display: flex; align-items: stretch; gap: var(--sp-3);
   background: color-mix(in srgb, var(--bg) 97%, transparent);
   -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
   border-top: 1px solid var(--sep);
@@ -1583,26 +1599,30 @@ button.mimi-tip { cursor: pointer; }
 }
 .kb-open .tab-bar { opacity: 0; pointer-events: none; transform: translateY(24px); }
 /* Drawn by the Blossom look only (blossom.css) */
-.decor, .tab-bump, .pg-bow { display: none; }
+.decor, .pg-bow { display: none; }
+.tab-set { position: relative; isolation: isolate; flex: 1; min-width: 0; display: flex; align-items: stretch; touch-action: none; }
 /* The mark over the current tab; it slides, and you can drag it along */
 .tab-lens { position: absolute; z-index: -1; top: -1px; left: 0; height: 2px; will-change: transform; }
-.tab-lens::before { content: ''; position: absolute; inset: 0 22%; background: var(--text); }
+.tab-lens::before { content: ''; position: absolute; inset: 0 12%; background: var(--text); }
 
 .tab-item {
-  position: relative; min-width: 0; border: 0; padding: 4px 0 0; background: none; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: var(--text-2); font: inherit; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0;
+  position: relative; flex: 1 1 0; min-width: 0; border: 0; padding: 0; background: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-2); font: inherit; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: 0;
   -webkit-touch-callout: none;
 }
-.tab-item.on { color: var(--text); font-weight: 600; }
-.tab-glyph { position: relative; height: 26px; display: grid; place-items: center; }
-.tab-glyph svg { width: 24px; height: 24px; }
-.tab-item .pg-face-wrap { width: 26px; height: 26px; filter: grayscale(1) opacity(0.75); transition: filter 0.25s var(--ease); }
+.tab-item.on { flex-grow: var(--grow); color: var(--text); }
+.tab-glyph { position: relative; flex: none; display: grid; place-items: center; }
+.tab-glyph svg { width: 25px; height: 25px; }
+.tab-item .pg-face-wrap { width: 28px; height: 28px; filter: grayscale(1) opacity(0.75); transition: filter 0.25s var(--ease); }
 .tab-item.on .pg-face-wrap { filter: none; }
-.tab-label { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tab-item.log .tab-glyph { width: 50px; height: 42px; border-radius: 12px; color: var(--on-tint); background: var(--tint); }
-.tab-item.log { padding: 0; }
-.tab-item.log .tab-glyph svg { width: 22px; height: 22px; }
+.tab-label { max-width: 0; opacity: 0; white-space: nowrap; overflow: hidden; }
+.tab-item.on .tab-label { max-width: 96px; margin-left: 7px; opacity: 1; }
+.tab-log {
+  flex: none; align-self: center; width: 52px; height: 44px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
+  display: grid; place-items: center; color: var(--on-tint); background: var(--tint);
+}
+.tab-log svg { width: 23px; height: 23px; }
 
 /* No backdrop blur (or reduced transparency): solid enough to read */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -1778,7 +1798,8 @@ button.card.up-next { display: flex; align-items: center; gap: var(--sp-3); }
 @media (max-width: 340px) {
   h1 { font-size: 28px; line-height: 34px; }
   .segmented button { font-size: 13px; padding-left: 2px; padding-right: 2px; }
-  .head-avatar { display: none; } /* Settings is on the tab bar; the date needs the room */
+  .tab-item { font-size: 13px; }
+  .tab-item.on .tab-label { margin-left: 5px; }
 }
 
 /* ============================================================ Reduce Motion */

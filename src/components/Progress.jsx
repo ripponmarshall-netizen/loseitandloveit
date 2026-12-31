@@ -14,6 +14,7 @@ import { useWaterTarget, weightDelta } from './Checkin.jsx'
 import { addDays, formatEta, formatShortDate, formatTime, formatTimeUntil, lastNDates } from '../lib/dates.js'
 import { CalendarHeat, Sparkline, StackedBars, TrendChart } from './Charts.jsx'
 import { CardHeader, Chevron, CountUp, Icon, PageHeader, Segmented } from './ui.jsx'
+import { ProfileButton } from './ProfileButton.jsx'
 import { MEAL_COLOR, MEAL_LABEL } from '../lib/meals.js'
 import { requestGoalEstimate } from '../lib/ai.js'
 import { buildGoalContext, cleanGoalEstimate, goalEstimateDue, goalFingerprint } from '../lib/goalEstimate.js'
@@ -228,7 +229,9 @@ export default function Progress() {
 
   return (
     <div>
-      <PageHeader title="Progress" />
+      <PageHeader title="Progress">
+        <ProfileButton />
+      </PageHeader>
 
       <div className="progress-tabs">
         <Segmented tabs label="Progress section" value={view} onChange={setView} options={VIEWS} />
@@ -977,7 +980,7 @@ function WeekdayRhythm({ daily, loaded }) {
       <TrendChart
         bars
         buckets={buckets}
-        labelOf={(b, long) => (long ? `${DAY_NAMES[b.key]}s · ${b.n} day${b.n === 1 ? '' : 's'}` : DAY_NAMES[b.key][0])}
+        labelOf={(b, long) => (long ? `${DAY_NAMES[b.key]}s · ${b.n} day${b.n === 1 ? '' : 's'}` : DAY_NAMES[b.key].slice(0, 3))}
         over
         target={target}
         format={fmtN}

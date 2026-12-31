@@ -75,6 +75,7 @@ const writeUser = (id) => {
 }
 
 // Left to right as in the tab bar: a tab change slides the way you moved.
+// Settings isn't on the bar: it opens from the profile picture on every page, and lies past the last tab.
 const TAB_ORDER = ['today', 'progress', 'coach', 'settings']
 
 // Every bottom sheet the app opens from more than one place.
@@ -114,6 +115,7 @@ export default function App() {
   const [weights, setWeights] = useState([])
   const [tab, setTab] = useState('today')
   const [navDir, setNavDir] = useState(null) // 'fwd' | 'back': which way the last tab change went
+  const [backTab, setBackTab] = useState('today') // the tab Settings was opened from, and goes back to
   const [selectedDate, setSelectedDate] = useState(null)
   const [sheet, setSheet] = useState(null) // { type, props }
   const [screen, setScreen] = useState(null) // { type, props }: the buddy or a live workout
@@ -153,6 +155,7 @@ export default function App() {
   const goTab = useCallback((t) => {
     if (t === tabRef.current) return window.scrollTo({ top: 0, behavior: 'smooth' }) // tap again: back to top
     scrollPos.current[tabRef.current] = window.scrollY
+    if (t === 'settings') setBackTab(tabRef.current)
     setNavDir(TAB_ORDER.indexOf(t) > TAB_ORDER.indexOf(tabRef.current) ? 'fwd' : 'back')
     tabRef.current = t
     setTab(t)
@@ -422,6 +425,7 @@ export default function App() {
       clearCoachAsk,
       signOut,
       setTab: goTab,
+      backTab,
       openProgress,
       progressFocus,
       prefs,
@@ -429,7 +433,7 @@ export default function App() {
       sync,
       clock,
     }),
-    [store, session, profile, saveProfile, weights, series, currentWeight, targets, today, date, setDate, reloadWeights, toast, dataVersion, bumpData, openAdd, openSheet, openScreen, askCoach, coachAsk, clearCoachAsk, signOut, goTab, openProgress, progressFocus, prefs, setPrefs, sync, clock],
+    [store, session, profile, saveProfile, weights, series, currentWeight, targets, today, date, setDate, reloadWeights, toast, dataVersion, bumpData, openAdd, openSheet, openScreen, askCoach, coachAsk, clearCoachAsk, signOut, goTab, backTab, openProgress, progressFocus, prefs, setPrefs, sync, clock],
   )
 
   let body
@@ -463,7 +467,7 @@ export default function App() {
         <SyncPill sync={sync} />
         {TAB_ORDER.map(show)}
         {tab !== 'coach' && <MimiPeek />}
-        <TabBar tab={tab} setTab={goTab} onLog={() => openSheet('log', { date })} />
+        <TabBar tab={tab === 'settings' ? backTab : tab} away={tab === 'settings'} setTab={goTab} onLog={() => openSheet('log', { date })} />
         {!screen && <ResumeWorkout />}
         {screen && SCREENS[screen.type] && (() => {
           const V = SCREENS[screen.type]

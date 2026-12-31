@@ -1,48 +1,52 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { SPRINGS, animateSpring } from '../lib/spring.js'
+import { GROW, tabAt, tabSlot } from '../lib/tabSlots.js'
 import { Icon, PenguinFace } from './ui.jsx'
 import { useMimi } from './MimiCheckin.jsx'
 
 const TABS = [
   { id: 'today', icon: 'grid', label: 'Dashboard' },
   { id: 'progress', icon: 'trend', label: 'Progress' },
-  { id: 'log', icon: 'plus', label: 'Log', action: true },
   { id: 'coach', label: 'Mimi', face: true },
-  { id: 'settings', icon: 'gear', label: 'Settings' },
 ]
+export const TAB_LABEL = Object.fromEntries(TABS.map((t) => [t.id, t.label]))
+const indexOf = (id) => Math.max(0, TABS.findIndex((t) => t.id === id))
 
 const SCRUB_PX = 8 // a drag this far along the bar slides the lens instead of tapping
 
 /**
- * The tab bar: docked, always on screen, Log in the middle. A mark slides to
- * the current tab; drag along the bar to slide it yourself and let go on a
- * tab to open it.
+ * The tab bar: always on screen, three tabs and the + beside them. Only the
+ * current tab shows its name. A mark slides to it; drag along the bar to slide
+ * the mark yourself and let go on a tab to open it.
+ * `away`: Settings is open over the current tab, so tapping that tab returns to it.
  */
-export default function TabBar({ tab, setTab, onLog }) {
+export default function TabBar({ tab, away = false, setTab, onLog }) {
   const barRef = useRef()
   const mimi = useMimi()
   const lensRef = useRef()
-  const items = useRef({})
+  const firstRef = useRef()
   const anim = useRef(null)
-  const pos = useRef(null) // { x, w } where the lens is now
+  const pos = useRef(null) // where the lens is now (px from the bar's left)
   const drag = useRef(null)
   const suppressClick = useRef(false)
 
   const paint = useCallback((x) => {
-    const el = lensRef.current
-    if (!el || !pos.current) return
-    pos.current.x = x
-    el.style.transform = `translateX(${x}px)`
+    pos.current = x
+    if (lensRef.current) lensRef.current.style.transform = `translateX(${x}px)`
   }, [])
 
+  const room = () => {
+    const pad = firstRef.current.offsetLeft
+    return { pad, inner: barRef.current.clientWidth - 2 * pad }
+  }
   const slotOf = (id) => {
-    const el = items.current[id]
-    return el ? { x: el.offsetLeft, w: el.offsetWidth } : null
+    const { inner, pad } = room()
+    return tabSlot(indexOf(id), TABS.length, inner, pad)
   }
 
   const springTo = useCallback(
     (x, spring = SPRINGS.lens) => {
-      const from = anim.current && !anim.current.done ? anim.current.state() : { value: pos.current?.x ?? x, velocity: 0 }
+      const from = anim.current && !anim.current.done ? anim.current.state() : { value: pos.current ?? x, velocity: 0 }
       anim.current?.stop()
       anim.current = animateSpring({ from: from.value, to: x, velocity: from.velocity, spring, onUpdate: paint })
     },
@@ -53,22 +57,17 @@ export default function TabBar({ tab, setTab, onLog }) {
   // resize, on a spring when the tab changes.
   useLayoutEffect(() => {
     const slot = slotOf(tab)
-    const el = lensRef.current
-    if (!slot || !el) return
-    el.style.width = `${slot.w}px`
-    if (!pos.current) {
-      pos.current = { x: slot.x, w: slot.w }
-      paint(slot.x)
-    } else if (!drag.current?.scrubbing) springTo(slot.x)
+    lensRef.current.style.width = `${slot.w}px`
+    if (pos.current == null) paint(slot.x)
+    else if (!drag.current?.scrubbing) springTo(slot.x)
   }, [tab, paint, springTo])
 
   useEffect(() => {
     const onResize = () => {
+      if (!lensRef.current) return
       const slot = slotOf(tab)
-      if (!slot || !lensRef.current) return
       anim.current?.stop()
       lensRef.current.style.width = `${slot.w}px`
-      pos.current = { x: slot.x, w: slot.w }
       paint(slot.x)
     }
     window.addEventListener('resize', onResize)
@@ -78,18 +77,12 @@ export default function TabBar({ tab, setTab, onLog }) {
   useEffect(() => () => anim.current?.stop(), [])
 
   // ---- drag along the bar to slide the lens
-  const nearestTab = (x) => {
-    let best = null
-    for (const t of TABS) {
-      if (t.action) continue
-      const s = slotOf(t.id)
-      if (!s) continue
-      const d = Math.abs(s.x + s.w / 2 - x)
-      if (!best || d < best.d) best = { id: t.id, d }
-    }
-    return best?.id
+  const lensXAt = (e) => {
+    const { inner, pad } = room()
+    const { w } = slotOf(tab)
+    const x = e.clientX - barRef.current.getBoundingClientRect().left - w / 2
+    return Math.max(pad, Math.min(pad + inner - w, x))
   }
-  const localX = (e) => e.clientX - barRef.current.getBoundingClientRect().left
 
   const onPointerDown = (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
@@ -104,9 +97,7 @@ export default function TabBar({ tab, setTab, onLog }) {
       barRef.current.setPointerCapture?.(e.pointerId)
       barRef.current.classList.add('scrub')
     }
-    const w = pos.current?.w || 0
-    const max = barRef.current.clientWidth - w
-    springTo(Math.max(0, Math.min(max, localX(e) - w / 2)), SPRINGS.snappy)
+    springTo(lensXAt(e), SPRINGS.snappy)
   }
   const endDrag = (e, cancelled = false) => {
     const d = drag.current
@@ -116,57 +107,49 @@ export default function TabBar({ tab, setTab, onLog }) {
     barRef.current.classList.remove('scrub')
     suppressClick.current = true
     setTimeout(() => (suppressClick.current = false), 0)
-    const id = cancelled ? tab : nearestTab(localX(e))
-    if (id && id !== tab) setTab(id)
-    else springTo(slotOf(tab).x)
-  }
-
-  const press = (t) => {
-    if (suppressClick.current) return
-    if (t.action) onLog()
-    else setTab(t.id)
+    const { inner, pad } = room()
+    const id = cancelled ? tab : TABS[tabAt(lensXAt(e), TABS.length, inner, pad)].id
+    if (id !== tab || (away && !cancelled)) setTab(id)
+    if (id === tab) springTo(slotOf(tab).x)
   }
 
   return (
-    <nav
-      ref={barRef}
-      className="tab-bar"
-      aria-label="Main"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={(e) => endDrag(e)}
-      onPointerCancel={(e) => endDrag(e, true)}
-    >
-      <span ref={lensRef} className="tab-lens" aria-hidden="true" />
-      {/* Blossom: the bar swells up around the + button */}
-      <svg className="tab-bump" viewBox="0 0 132 34" aria-hidden="true"><path d="M0 34C20 34 22 26 30 16C39 5 50 0 66 0S93 5 102 16C110 26 112 34 132 34Z" /></svg>
-      {TABS.map((t) => {
-        const on = t.id === tab
-        return (
-          <button
-            key={t.id}
-            ref={(el) => (items.current[t.id] = el)}
-            type="button"
-            className={`tab-item${t.action ? ' log' : ''}${on ? ' on' : ''}`}
-            aria-current={on ? 'page' : undefined}
-            aria-label={
-              t.action
-                ? 'Log food, drink, water, exercise, mood or a dose'
-                : t.face && mimi.unseen
-                  ? `${t.label}: new check-in`
-                  : t.label
-            }
-            onClick={() => press(t)}
-          >
-            <span className="tab-glyph" aria-hidden="true">
-              {t.face ? <PenguinFace size={26} /> : <Icon name={t.icon} solid={on && !t.action} strokeWidth={t.action ? 2.2 : 1.6} />}
-              {t.face && mimi.busy && <span className="tab-busy" />}
-              {t.face && mimi.unseen && !on && <span className="mimi-dot" />}
-            </span>
-            {!t.action && <span className="tab-label">{t.label}</span>}
-          </button>
-        )
-      })}
+    <nav className="tab-bar" aria-label="Main">
+      <div
+        ref={barRef}
+        className="tab-set"
+        style={{ '--grow': GROW }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={(e) => endDrag(e)}
+        onPointerCancel={(e) => endDrag(e, true)}
+      >
+        <span ref={lensRef} className="tab-lens" aria-hidden="true" />
+        {TABS.map((t, i) => {
+          const on = t.id === tab
+          return (
+            <button
+              key={t.id}
+              ref={i === 0 ? firstRef : undefined}
+              type="button"
+              className={`tab-item${on ? ' on' : ''}`}
+              aria-current={on && !away ? 'page' : undefined}
+              aria-label={t.face && mimi.unseen ? `${t.label}: new check-in` : t.label}
+              onClick={() => !suppressClick.current && setTab(t.id)}
+            >
+              <span className="tab-glyph" aria-hidden="true">
+                {t.face ? <PenguinFace size={26} /> : <Icon name={t.icon} solid={on} strokeWidth={1.6} />}
+                {t.face && mimi.busy && <span className="tab-busy" />}
+                {t.face && mimi.unseen && !on && <span className="mimi-dot" />}
+              </span>
+              <span className="tab-label" aria-hidden="true">{t.label}</span>
+            </button>
+          )
+        })}
+      </div>
+      <button type="button" className="tab-log" aria-label="Log food, drink, water, exercise, mood or a dose" onClick={onLog}>
+        <Icon name="plus" strokeWidth={2.2} />
+      </button>
     </nav>
   )
 }

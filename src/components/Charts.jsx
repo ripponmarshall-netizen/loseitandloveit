@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { parseISODate } from '../lib/dates.js'
+import { useBlossom } from './Blossom.jsx'
 
 const W = 340
 const H = 184
 const PAD = { l: 34, r: 4, t: 8, b: 24 }
 const LABEL_R = 34 // room on the right for the target's label, clear of the bars
+const WEEK_PAD = { l: 2, t: 24 } // a week of bars: no scale on the left, values over the bars instead
 
 function niceTicks(min, max, count = 4) {
   const span = max - min || 1
@@ -97,6 +99,8 @@ function useChartCursor(reset) {
  * values hang below it). barColor(value, i) picks each bar's colour.
  * over: with a target, only the part of a bar past the target is rust.
  * labelOf(bucket, long) overrides the date labels (e.g. weekdays).
+ * Seven bars or fewer, none below zero, are drawn thick, each with its value
+ * above it and its day below, instead of a scale and grid lines.
  */
 export function TrendChart({
   buckets, dots, granularity = 'day', color = 'var(--kcal)', target, targetLabel = 'goal',
@@ -107,6 +111,11 @@ export function TrendChart({
   const n = buckets.length
   const sig = `${granularity}|${n}|${buckets[0]?.key}|${bars}`
   const [hover, setHover, handlers] = useChartCursor(sig)
+  const blossom = useBlossom()
+  const clipId = useId()
+  const thick = bars && !!labelOf && n <= 7 && buckets.every((b) => !(b.value < 0))
+  const left = thick ? WEEK_PAD.l : PAD.l
+  const topPad = thick ? WEEK_PAD.t : PAD.t
 
   const geo = useMemo(() => {
     const vals = buckets.map((b) => b.value).filter((v) => v != null)
@@ -126,18 +135,18 @@ export function TrendChart({
     }
     const pad = (max - min) * 0.12 || Math.max(1, Math.abs(max) * 0.05)
     if (!fromZero || min < 0) min -= pad
-    if (max > 0 || !fromZero) max += pad
+    if (!thick && (max > 0 || !fromZero)) max += pad
     const right = W - (showTarget ? LABEL_R : PAD.r)
-    const plotW = right - PAD.l
+    const plotW = right - left
     // Bars sit in slots, so the first and last aren't cut in half by the edges.
-    const x = bars ? (i) => PAD.l + ((i + 0.5) / n) * plotW : (i) => PAD.l + (n === 1 ? 0.5 : i / (n - 1)) * plotW
-    const y = (v) => PAD.t + (1 - (v - min) / (max - min)) * (H - PAD.t - PAD.b)
+    const x = bars ? (i) => left + ((i + 0.5) / n) * plotW : (i) => left + (n === 1 ? 0.5 : i / (n - 1)) * plotW
+    const y = (v) => topPad + (1 - (v - min) / (max - min)) * (H - topPad - PAD.b)
     const pts = buckets.map((b, i) => (b.value == null ? null : [x(i), y(b.value), i])).filter(Boolean)
     const line = bars ? '' : step ? stepPath(pts) : smoothPath(pts)
     const area = !bars && pts.length > 1 ? `${line} L${pts[pts.length - 1][0].toFixed(1)},${H - PAD.b} L${pts[0][0].toFixed(1)},${H - PAD.b} Z` : ''
-    const barW = Math.max(2, Math.min(24, (plotW / n) * 0.68))
+    const barW = thick ? Math.min(40, (plotW / n) * 0.86) : Math.max(2, Math.min(24, (plotW / n) * (blossom ? 0.76 : 0.68)))
     return { min, max, x, y, pts, line, area, ticks: niceTicks(min, max), showTarget, barW, right }
-  }, [buckets, dots, target, step, zero, bars, n])
+  }, [buckets, dots, target, step, zero, bars, n, thick, left, topPad, blossom])
 
   if (!geo) return <p className="small muted chart-empty">Nothing logged in this period yet.</p>
 
@@ -173,7 +182,7 @@ export function TrendChart({
         )}
       </div>
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel} {...handlers(pick)}>
-        {ticks.map((t) => (
+        {!thick && ticks.map((t) => (
           <g key={t}>
             <line x1={PAD.l} x2={right} y1={y(t)} y2={y(t)} stroke="var(--sep)" />
             <text x={0} y={y(t) + 3.5}>{format(t)}</text>
@@ -185,7 +194,23 @@ export function TrendChart({
               if (b.value == null || b.value === 0) return null
               const past = over && target > 0 && b.value > target
               const top = y(past ? target : b.value)
-              const shape = { x: x(i) - barW / 2, width: barW, rx: Math.min(2, barW / 4) }
+              const shape = { x: x(i) - barW / 2, width: barW, rx: blossom ? barW / 2 : Math.min(2, barW / 4) }
+              if (thick) {
+                // One rounded shape, cut across at the target when it goes past.
+                const h = Math.max(1.5, y0 - y(b.value))
+                return (
+                  <g key={b.key} className={`chart-week${hb && hover !== i ? ' dim' : ''}`}>
+                    <clipPath id={`${clipId}${i}`}><rect {...shape} y={y0 - h} height={h} rx={Math.min(blossom ? barW / 2 : 4, h / 2)} /></clipPath>
+                    <g className="chart-bar" style={{ '--i': i * 2 }}>
+                      <g clipPath={`url(#${clipId}${i})`}>
+                        <rect {...shape} rx={0} y={top} height={Math.max(1.5, y0 - top)} fill={barColor ? barColor(b.value, i) : color} />
+                        {past && <rect {...shape} rx={0} y={y(b.value)} height={Math.max(0, top - y(b.value) - 2)} fill="var(--over)" />}
+                      </g>
+                    </g>
+                    <text className="chart-value" x={x(i)} y={y0 - h - 8} textAnchor="middle">{format(b.value)}</text>
+                  </g>
+                )
+              }
               return (
                 <g key={b.key} className={`chart-bar${b.value < 0 ? ' neg' : ''}${hb && hover !== i ? ' dim' : ''}`} style={{ '--i': i * stagger }}>
                   <rect {...shape} y={Math.min(top, y0)} height={Math.max(1.5, Math.abs(top - y0))} fill={barColor ? barColor(b.value, i) : color} />
@@ -197,7 +222,7 @@ export function TrendChart({
         )}
         {showTarget && (
           <g>
-            <line x1={PAD.l} x2={right} y1={y(target)} y2={y(target)} stroke="var(--text)" strokeDasharray="2 3" />
+            <line x1={left} x2={right} y1={y(target)} y2={y(target)} stroke="var(--text)" strokeDasharray="2 3" />
             <text x={right + 5} y={y(target) + 3.5} className="chart-target">{targetLabel}</text>
           </g>
         )}
