@@ -467,7 +467,40 @@ export function MedicationSheet({ onClose }) {
 
 // ---------------------------------------------------------------- Progress section
 
-/** GLP-1 overview on Progress: plan, next dose, weight since starting, recent doses. */
+const RECENT_DOSES = 6 // always in view; the rest sit behind the drop-down
+
+function DoseRow({ dose, onEdit }) {
+  return (
+    <ListRow
+      label={`${formatShortDate(dose.log_date)} · ${formatDose(dose.dose, dose.unit)}`}
+      sub={dose.site ? SITE_BY_ID[dose.site]?.label : dose.route === 'oral' ? 'Tablet' : 'Site not recorded'}
+      onClick={() => onEdit(dose)}
+    />
+  )
+}
+
+/** The doses before the recent ones: a row with a drop-down arrow that opens the rest of the list. */
+function OlderDoses({ doses, onEdit }) {
+  const [open, setOpen] = useState(false)
+  if (!doses.length) return null
+  return (
+    <div className={`more-rows${open ? ' open' : ''}`}>
+      <button type="button" className="list-row" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="older-doses">
+        <span className="label">
+          {doses.length} older dose{doses.length === 1 ? '' : 's'}
+        </span>
+        <Icon name="right" size={16} className="more-chev" />
+      </button>
+      <div className="expand" id="older-doses" inert={!open}>
+        <div className="expand-inner">
+          {doses.map((d) => <DoseRow key={d.id} dose={d} onEdit={onEdit} />)}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** GLP-1 overview on Progress: plan, next dose, weight since starting, every logged dose. */
 export function Glp1Progress({ onEditDose, onSetup }) {
   const { store, profile, series, today, units, dataVersion, openSheet } = useApp()
   const plan = glp1Plan(profile)
@@ -477,7 +510,7 @@ export function Glp1Progress({ onEditDose, onSetup }) {
   useEffect(() => {
     let cancelled = false
     store
-      .listRecentDoses(30)
+      .listDoses('1900-01-01', '9999-12-31') // every one, also those older than this device keeps
       .then((rows) => !cancelled && (setDoses(rows), setError(null)))
       .catch((e) => !cancelled && (setDoses([]), setError(e.message)))
     return () => {
@@ -527,14 +560,8 @@ export function Glp1Progress({ onEditDose, onSetup }) {
         />
       )}
       {error && <div className="list-row small danger-text">{error}</div>}
-      {(doses || []).slice(0, 6).map((d) => (
-        <ListRow
-          key={d.id}
-          label={`${formatShortDate(d.log_date)} · ${formatDose(d.dose, d.unit)}`}
-          sub={d.site ? SITE_BY_ID[d.site]?.label : d.route === 'oral' ? 'Tablet' : 'Site not recorded'}
-          onClick={() => onEditDose(d)}
-        />
-      ))}
+      {(doses || []).slice(0, RECENT_DOSES).map((d) => <DoseRow key={d.id} dose={d} onEdit={onEditDose} />)}
+      <OlderDoses doses={(doses || []).slice(RECENT_DOSES)} onEdit={onEditDose} />
     </ListSection>
   )
 }
