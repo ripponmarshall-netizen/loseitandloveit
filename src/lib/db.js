@@ -199,6 +199,13 @@ export function createCloudStore(userId) {
     return () => listeners.delete(fn)
   }
   store.syncStatus = () => ({ ...sync.status(), storageFull })
+  // Send what's waiting without fetching anything, for at most `ms`: Mimi reads
+  // the account, so she should see what was just logged. Resolves to how many
+  // changes are still waiting; never throws.
+  store.pushWaiting = async (ms = 4000) => {
+    await Promise.race([sync.flush(), new Promise((done) => setTimeout(done, ms))])
+    return sync.status().pending
+  }
   store.syncNow = async () => {
     const ok = (await sync.flush()) && (await sync.pull())
     if (!ok) throw new Error(sync.status().offline ? 'No connection. Your changes are saved on this phone and will sync later.' : sync.status().error || 'Sync failed.')
