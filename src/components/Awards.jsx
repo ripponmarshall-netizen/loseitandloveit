@@ -101,14 +101,15 @@ export function AwardsProvider({ who, active, children }) {
     })
   }, [who])
 
-  // The first time on a device, everything already earned is noted quietly (no flood of celebrations).
+  // The first time on a device, everything already earned is marked quietly (no flood of
+  // celebrations). Notes aren't: someone wrote those, so they show even if their badge came first.
   useEffect(() => {
     if (!badges || seen) return
-    const earned = badges.filter((b) => b.earned)
-    mark([...earned.flatMap(seenIdsOf), ...earned.map((b) => `note:${b.id}`)])
+    mark(badges.filter((b) => b.earned).flatMap(seenIdsOf))
   }, [badges, seen, mark])
 
-  const waiting = useMemo(() => (badges && seen ? celebrations(badges, seen, notes) : []), [badges, seen, notes])
+  const kept = useMemo(() => (badges ? keepEarned(badges, seen || [], today) : []), [badges, seen, today])
+  const waiting = useMemo(() => (seen ? celebrations(kept, seen, notes) : []), [kept, seen, notes])
   const queue = useRef(waiting)
   queue.current = waiting
   // It counts as seen once it shows, so one that is still waiting when the app closes isn't lost.
@@ -133,8 +134,8 @@ export function AwardsProvider({ who, active, children }) {
     openProgress('awards')
   }, [openProgress])
   const value = useMemo(
-    () => ({ badges: badges ? keepEarned(badges, seen || [], today) : [], fresh, notes, daily: log?.daily || null }),
-    [badges, seen, today, fresh, notes, log],
+    () => ({ badges: kept, fresh, notes, daily: log?.daily || null }),
+    [kept, fresh, notes, log],
   )
 
   return (

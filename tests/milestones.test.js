@@ -241,6 +241,9 @@ test('celebrations: one or two on their own, more on one screen, and notes with 
   steps = celebrations(list, ['a', 'b'], {})
   assert.deepEqual(steps[0].ids, ['c'])
   assert.deepEqual(shape(celebrations(list, ['a', 'b', 'c'], notes)), ['c note'])
+  // A device that marked the badges quietly still shows the note; so does a badge kept after its numbers dipped.
+  assert.deepEqual(shape(celebrations(list, list.filter((x) => x.earned).flatMap(seenIdsOf), notes)), ['c note'])
+  assert.deepEqual(shape(celebrations(keepEarned([b('c', false)], ['c']), ['c'], notes)), ['c note'])
   // A note for something not earned yet stays put.
   assert.deepEqual(celebrations(list, ['a', 'b', 'c'], { d: { body: 'Later' } }), [])
   assert.deepEqual(notesByBadge(undefined), {})
